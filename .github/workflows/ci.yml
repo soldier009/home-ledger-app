@@ -116,8 +116,8 @@ jobs:
       - name: 运行测试
         run: flutter test
 
-      - name: 构建 Web（相对路径 + 本地 CanvasKit，便于走 CDN 镜像）
-        run: flutter build web --release --no-web-resources-cdn --base-href "./"
+      - name: 构建 Web（本地 CanvasKit，不依赖 gstatic CDN）
+        run: flutter build web --release --no-web-resources-cdn --base-href "/${{ github.event.repository.name }}/"
 
       # APK 不再随每次推送构建：优先用本次产物，否则复用 latest Release 里的那一份
       - name: 取出本次构建的 APK（若有）
@@ -156,6 +156,10 @@ jobs:
           rm -rf /tmp/webdist && mkdir -p /tmp/webdist
           cp -r build/web/. /tmp/webdist/
           cd /tmp/webdist
+          # 镜像里的资源根指向 jsDelivr，而 Pages 入口仍用原相对路径
+          CDN="https://cdn.jsdelivr.net/gh/${{ github.repository }}@web-dist/"
+          sed -i "s|href=\"/${{ github.event.repository.name }}/\"|href=\"${CDN}\"|" index.html
+          grep -o "<base href=\"[^\"]*\"" index.html | head -1
           git init -q
           git checkout -q -b web-dist
           git config user.name "github-actions[bot]"
@@ -163,6 +167,16 @@ jobs:
           git add -A
           git commit -q -m "web build ${GITHUB_SHA}"
           git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" web-dist
+
+      - name: 清理 jsDelivr 的旧缓存
+        continue-on-error: true
+        run: |
+          BASE="https://cdn.jsdelivr.net/gh/${{ github.repository }}@web-dist"
+          for path in index.html flutter_bootstrap.js main.dart.js version.json \
+                      canvaskit/canvaskit.wasm canvaskit/canvaskit.js \
+                      assets/AssetManifest.bin.json; do
+            curl -s -m 20 -o /dev/null "$(echo "$BASE/$path" | sed 's|cdn.jsdelivr.net|purge.jsdelivr.net|')" || true
+          done
 
       - name: 上传 Pages 产物
         uses: actions/upload-pages-artifact@v3
