@@ -39,14 +39,14 @@ class HomeLedgerApp extends StatelessWidget {
   }
 }
 
-class MainShell extends StatefulWidget {
+class MainShell extends ConsumerStatefulWidget {
   const MainShell({super.key});
 
   @override
-  State<MainShell> createState() => _MainShellState();
+  ConsumerState<MainShell> createState() => _MainShellState();
 }
 
-class _MainShellState extends State<MainShell> {
+class _MainShellState extends ConsumerState<MainShell> {
   int _index = 0;
 
   static const _screens = [
@@ -69,8 +69,12 @@ class _MainShellState extends State<MainShell> {
   ];
 
   void _openRecord() {
+    // 跟随总览页当前选中的房产：选中哪套房，加号就默认记哪套房
+    final propertyId = ref.read(propertyFilterProvider);
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const RecordScreen()),
+      MaterialPageRoute<void>(
+        builder: (_) => RecordScreen(initialPropertyId: propertyId),
+      ),
     );
   }
 
