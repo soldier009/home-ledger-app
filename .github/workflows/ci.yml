@@ -1,0 +1,117 @@
+name: 家账 CI
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+# 同一分支的旧运行自动取消，避免排队浪费
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write   # 创建/更新 Release 上传 APK
+  pages: write      # 部署 GitHub Pages
+  id-token: write   # Pages 部署鉴权
+
+jobs:
+  # ============================================================
+  # 1) Android：构建可安装的 release APK
+  #    - 每次推送到 main 都会更新一个持续存在的 "latest" Release，
+  #      可在仓库 Releases 页面直接下载安装到手机。
+  #    - 同时上传一份到 Actions Artifacts 作为备份。
+  # ============================================================
+  build-android:
+    name: 构建 Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: 打印版本
+        run: flutter --version
+
+      - name: 获取依赖
+        run: flutter pub get
+
+      - name: 静态检查
+        run: flutter analyze
+
+      - name: 运行测试
+        run: flutter test
+
+      - name: 构建 release APK
+        run: flutter build apk --release
+
+      - name: 提取版本号并重命名 APK
+        id: version
+        run: |
+          VERSION=$(grep -m1 '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          cp build/app/outputs/flutter-apk/app-release.apk \
+             "build/app/outputs/flutter-apk/home-ledger-${VERSION}.apk"
+          ls -la build/app/outputs/flutter-apk/
+
+      - name: 上传 APK 到 Artifact（备份）
+        uses: actions/upload-artifact@v4
+        with:
+          name: home-ledger-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+      - name: 发布到 Release（latest 持续更新）
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: 最新构建 (latest)
+          body: |
+            每次推送到 main 分支都会自动更新这里的 APK。
+            下载 `home-ledger-*.apk` 到手机，允许「安装未知来源应用」后即可安装。
+            当前版本：${{ steps.version.outputs.version }}
+          prerelease: true
+          files: |
+            build/app/outputs/flutter-apk/home-ledger-*.apk
+            build/app/outputs/flutter-apk/app-release.apk
+
+  # ============================================================
+  # 2) Web：构建并部署到 GitHub Pages（供 iOS 等设备浏览器在线使用）
+  #    部署地址：https://<用户名>.github.io/<仓库名>/
+  #    需在仓库 Settings → Pages → Source 选择 "GitHub Actions"。
+  # ============================================================
+  build-web:
+    name: 构建 Web 并部署到 Pages
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: 获取依赖
+        run: flutter pub get
+
+      - name: 构建 Web（base-href 自适应仓库子路径）
+        run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
+
+      - name: 上传 Pages 产物
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+      - name: 部署到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
