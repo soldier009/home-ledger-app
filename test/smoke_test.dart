@@ -71,4 +71,31 @@ void main() {
 
     await db.close();
   });
+
+  testWidgets('no-data balance card opens an empty curve', (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedIfEmpty(db);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: const HomeLedgerApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('出租房'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('水费余额'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('余额曲线'), findsOneWidget);
+    expect(find.text('该房产还没有水费账户'), findsOneWidget);
+
+    await db.close();
+  });
 }

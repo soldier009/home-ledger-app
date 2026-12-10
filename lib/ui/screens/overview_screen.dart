@@ -568,20 +568,35 @@ class _BalanceCard extends StatelessWidget {
   }
 
   void _openCurve(BuildContext context) {
-    AccountRow? target;
+    String? curvePropertyId = propertyId;
+
     for (final account in data.accounts) {
       if (account.kind != balance.kind.name) continue;
       if (account.settlementMode != 'prepaid') continue;
       if (propertyId != null && account.propertyId != propertyId) continue;
-      target = account;
+      curvePropertyId ??= account.propertyId;
       break;
     }
-    if (target == null) return;
+
+    // 没有账户或余额数据时也进入曲线页，由曲线页展示明确的空状态。
+    if (curvePropertyId == null) {
+      for (final property in data.properties) {
+        if (property.archived) continue;
+        curvePropertyId = property.id;
+        break;
+      }
+    }
+    if (curvePropertyId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('还没有房产，请先在「房产」里添加。')),
+      );
+      return;
+    }
 
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => BalanceCurveScreen(
-          propertyId: propertyId ?? target!.propertyId,
+          propertyId: curvePropertyId!,
           initialKind: balance.kind,
         ),
       ),

@@ -97,12 +97,12 @@ class _BalanceCurveScreenState extends ConsumerState<BalanceCurveScreen> {
               _kindChips(data),
               const SizedBox(height: 12),
               if (account == null)
-                const Padding(
-                  padding: EdgeInsets.only(top: 60),
+                Padding(
+                  padding: const EdgeInsets.only(top: 60),
                   child: EmptyPlaceholder(
-                    icon: Icons.water_drop_rounded,
-                    title: '该房产还没有这个账户',
-                    subtitle: '在「房产」里添加账户后即可查看余额曲线。',
+                    icon: _kind.icon,
+                    title: '该房产还没有${_kind.feeLabel}账户',
+                    subtitle: '添加账户后即可记录余额并查看曲线。',
                   ),
                 )
               else ..._accountContent(data, account, today),
@@ -233,7 +233,9 @@ class _BalanceCurveScreenState extends ConsumerState<BalanceCurveScreen> {
         AppCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
           child: Text(
-            '至少需要两个余额快照才能画出曲线。补录一次历史余额即可。',
+            snapshots.isEmpty
+                ? '还没有${_kind.feeLabel}余额记录，点右上角「记一笔」添加第一条。'
+                : '再记一次余额即可画出曲线，也可以补录历史余额。',
             style: const TextStyle(fontSize: 11, color: AppColors.sub),
           ),
         ),
