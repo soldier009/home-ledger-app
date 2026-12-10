@@ -87,6 +87,7 @@ jobs:
   # ============================================================
   build-web:
     name: 构建 Web 并部署到 Pages
+    needs: build-android
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -106,6 +107,24 @@ jobs:
 
       - name: 构建 Web（本地自带 CanvasKit，不依赖 gstatic CDN）
         run: flutter build web --release --no-web-resources-cdn --base-href "/${{ github.event.repository.name }}/"
+
+      # 把 APK 一并挂到 Pages，提供在国内更容易打开的下载地址
+      - name: 下载 APK 产物
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: home-ledger-apk
+          path: _apk
+
+      - name: 把 APK 放进 Web 产物
+        run: |
+          if [ -f _apk/app-release.apk ]; then
+            mkdir -p build/web/apk
+            cp _apk/app-release.apk build/web/apk/home-ledger.apk
+            echo "APK 已挂载到 /apk/home-ledger.apk"
+          else
+            echo "未取到 APK，跳过"
+          fi
 
       - name: 上传 Pages 产物
         uses: actions/upload-pages-artifact@v3
