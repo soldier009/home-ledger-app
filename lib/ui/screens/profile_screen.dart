@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/database.dart';
 import '../../data/providers.dart';
+import '../../data/sync.dart';
 import '../../domain/calc.dart';
 import '../../domain/export.dart';
 import '../../domain/models.dart';
@@ -70,7 +72,7 @@ class ProfileScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 6),
         const Text(
-          '提醒规则、数据导出都在这里。数据只保存在这台设备上。',
+          '提醒规则、数据导出与云端同步都在这里。数据默认只存在本机。',
           style: TextStyle(fontSize: 9.5, color: AppColors.sub, height: 1.55),
         ),
         const SizedBox(height: 12),
@@ -199,13 +201,18 @@ class ProfileScreen extends ConsumerWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '本地优先：数据存在设备 SQLite 中，不上传任何服务器。',
-                  style: const TextStyle(fontSize: 9.5, color: AppColors.sub, height: 1.5),
+                  '本地优先：数据默认存在设备 SQLite 中，只有同步时才会上传到自己的网盘。',
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    color: AppColors.sub,
+                    height: 1.5,
+                  ),
                 ),
               ),
             ],
           ),
         ),
+        const _CloudBackupSection(),
         SectionHeader(title: '关于'),
         AppCard(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
@@ -512,5 +519,427 @@ class _ThresholdSheetState extends ConsumerState<_ThresholdSheet> {
           .showSnackBar(SnackBar(content: Text('保存失败：$error')));
       setState(() => _saving = false);
     }
+  }
+}
+
+/// 云备份与同步：WebDAV 配置、立即同步、从云端覆盖恢复。
+class _CloudBackupSection extends ConsumerStatefulWidget {
+  const _CloudBackupSection();
+
+  @override
+  ConsumerState<_CloudBackupSection> createState() =>
+      _CloudBackupSectionState();
+}
+
+class _CloudBackupSectionState extends ConsumerState<_CloudBackupSection> {
+  final SyncConfigStore _store = SyncConfigStore();
+  SyncConfig? _config;
+  DateTime? _lastSync;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final config = await _store.load();
+    final last = await _store.lastSyncAt();
+    if (!mounted) return;
+    setState(() {
+      _config = config;
+      _lastSync = last;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final config = _config;
+    final configured = config?.isConfigured ?? false;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeader(
+          title: '云备份与同步',
+          trailing: Text(
+            _lastSync == null ? '未同步' : '上次 ${_time(_lastSync!)}',
+            style: const TextStyle(fontSize: 9, color: Color(0xFFA19D96)),
+          ),
+        ),
+        AppCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              _tile(
+                icon: Icons.cloud_outlined,
+                title: configured ? '修改 WebDAV 配置' : '配置 WebDAV',
+                subtitle: configured
+                    ? '${config!.host} · ${config.folder}'
+                    : '还没有配置网盘',
+                onTap: _editConfig,
+              ),
+              _tile(
+                icon: Icons.sync_rounded,
+                title: '立即同步',
+                subtitle: configured ? '合并本机与云端的记录' : '先配置网盘再同步',
+                onTap: _sync,
+              ),
+              _tile(
+                icon: Icons.cloud_download_rounded,
+                title: '从云端恢复',
+                subtitle: '用云端数据覆盖本机，换机时使用',
+                onTap: _restore,
+                last: true,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          kIsWeb
+              ? '网页版受浏览器限制，无法直连网盘；请在手机 App 里同步。'
+              : '坚果云示例：服务器 https://dav.jianguoyun.com/dav/ ，密码填网页端生成的「应用密码」。',
+          style: const TextStyle(
+            fontSize: 9,
+            color: Color(0xFFA19D96),
+            height: 1.6,
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _time(DateTime value) {
+    String two(int input) => input.toString().padLeft(2, '0');
+    return '${two(value.month)}-${two(value.day)} '
+        '${two(value.hour)}:${two(value.minute)}';
+  }
+
+  Widget _tile({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+    bool last = false,
+  }) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _busy ? null : onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          border: last
+              ? null
+              : const Border(bottom: BorderSide(color: AppColors.lineSoft)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: AppColors.greenSoft,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, size: 16, color: AppColors.green2),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 9, color: AppColors.sub),
+                  ),
+                ],
+              ),
+            ),
+            if (_busy)
+              const SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.green,
+                ),
+              )
+            else
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: Color(0xFFC9C4BA),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editConfig() async {
+    final saved = await showModalBottomSheet<SyncConfig>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => _SyncConfigSheet(
+        initial: _config ?? const SyncConfig.empty(),
+      ),
+    );
+    if (saved == null) return;
+    await _store.save(saved);
+    final config = await _store.load();
+    if (!mounted) return;
+    setState(() => _config = config);
+    _toast('网盘配置已保存');
+  }
+
+  Future<void> _sync() async {
+    final config = _config;
+    if (config == null || !config.isConfigured) {
+      await _editConfig();
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final result = await SyncService(db: ref.read(databaseProvider)).sync();
+      final last = await _store.lastSyncAt();
+      if (!mounted) return;
+      setState(() => _lastSync = last);
+      ref.invalidate(ledgerProvider);
+      _toast(
+        result.conflicts > 0
+            ? '同步完成：合并 ${result.applied} 条，冲突 ${result.conflicts} 条已保留副本'
+            : '同步完成：合并 ${result.applied} 条',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      _toast('同步失败：$error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _restore() async {
+    final config = _config;
+    if (config == null || !config.isConfigured) {
+      await _editConfig();
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.card,
+        title: const Text('从云端恢复？', style: TextStyle(fontSize: 15)),
+        content: const Text(
+          '会用云端数据覆盖本机所有记录，本机尚未同步的修改会丢失。',
+          style: TextStyle(fontSize: 11.5, height: 1.6),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text(
+              '覆盖本机',
+              style: TextStyle(color: AppColors.green),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _busy = true);
+    try {
+      final report = await SyncService(db: ref.read(databaseProvider)).restore();
+      if (!mounted) return;
+      ref.invalidate(ledgerProvider);
+      _toast('已从云端恢复：${report.total} 条记录');
+    } catch (error) {
+      if (!mounted) return;
+      _toast('恢复失败：$error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _toast(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+class _SyncConfigSheet extends StatefulWidget {
+  const _SyncConfigSheet({required this.initial});
+
+  final SyncConfig initial;
+
+  @override
+  State<_SyncConfigSheet> createState() => _SyncConfigSheetState();
+}
+
+class _SyncConfigSheetState extends State<_SyncConfigSheet> {
+  late final TextEditingController _server =
+      TextEditingController(text: widget.initial.server);
+  late final TextEditingController _username =
+      TextEditingController(text: widget.initial.username);
+  late final TextEditingController _password =
+      TextEditingController(text: widget.initial.password);
+  late final TextEditingController _folder =
+      TextEditingController(text: widget.initial.folder);
+  late final TextEditingController _secret =
+      TextEditingController(text: widget.initial.secret);
+
+  @override
+  void dispose() {
+    _server.dispose();
+    _username.dispose();
+    _password.dispose();
+    _folder.dispose();
+    _secret.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(18, 10, 18, 18 + bottomInset),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 34,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE2DED7),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'WebDAV 配置',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              '备份会加密后存进你自己的网盘，服务器只保存这一个文件。',
+              style: TextStyle(fontSize: 9.5, color: AppColors.sub, height: 1.55),
+            ),
+            const SizedBox(height: 12),
+            _field('服务器地址', _server, 'https://dav.jianguoyun.com/dav/'),
+            _field('账号', _username, '登录邮箱'),
+            _field('应用密码', _password, '网盘生成的第三方应用密码', obscure: true),
+            _field('备份目录', _folder, '家账'),
+            _field('加密口令', _secret, '建议填写，留空则明文上传', obscure: true),
+            const Text(
+              '口令只用于加解密备份，忘记后无法恢复；多台设备请填同一个口令。',
+              style: TextStyle(
+                fontSize: 9,
+                color: Color(0xFFA19D96),
+                height: 1.6,
+              ),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: FilledButton(
+                onPressed: _save,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.green,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                ),
+                child: const Text(
+                  '保存',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _field(
+    String label,
+    TextEditingController controller,
+    String hint, {
+    bool obscure = false,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 9.5, color: AppColors.sub),
+          ),
+          const SizedBox(height: 4),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: AppColors.paper,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: TextField(
+              controller: controller,
+              obscureText: obscure,
+              style: const TextStyle(fontSize: 11.5),
+              decoration: InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                contentPadding: EdgeInsets.zero,
+                hintText: hint,
+                hintStyle: const TextStyle(
+                  fontSize: 10.5,
+                  color: Color(0xFFB7B2AA),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _save() {
+    Navigator.of(context).pop(
+      SyncConfig(
+        server: _server.text,
+        username: _username.text,
+        password: _password.text,
+        folder: _folder.text,
+        secret: _secret.text,
+      ),
+    );
   }
 }

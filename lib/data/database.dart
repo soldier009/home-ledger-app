@@ -1,7 +1,29 @@
+import 'dart:math';
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
 part 'database.g.dart';
+
+/// 同步用的毫秒时间戳。旧数据为 null 时按 0 处理。
+int nowMillis() => DateTime.now().millisecondsSinceEpoch;
+
+/// 保证新的修改时间严格大于旧值，避免同毫秒内改动被当成“没变”。
+int _nextStamp(int current) {
+  final now = nowMillis();
+  return now > current ? now : current + 1;
+}
+
+/// 生成带前缀的随机同步 ID，作为自增主键之外的第二身份。
+String newSyncId(String prefix) {
+  const alphabet = '0123456789abcdefghijklmnopqrstuvwxyz';
+  final random = Random.secure();
+  final buffer = StringBuffer(prefix);
+  for (var i = 0; i < 20; i++) {
+    buffer.write(alphabet[random.nextInt(alphabet.length)]);
+  }
+  return buffer.toString();
+}
 
 @DataClassName('PropertyRow')
 class Properties extends Table {
@@ -10,6 +32,7 @@ class Properties extends Table {
   TextColumn get address => text().nullable()();
   TextColumn get roleLabel => text().withDefault(const Constant('自住'))();
   BoolColumn get archived => boolean().withDefault(const Constant(false))();
+  IntColumn get updatedAt => integer().nullable().clientDefault(nowMillis)();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -27,6 +50,7 @@ class Accounts extends Table {
   TextColumn get meterNo => text().nullable()();
   TextColumn get parentAccountId => text().nullable()();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+  IntColumn get updatedAt => integer().nullable().clientDefault(nowMillis)();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -39,6 +63,9 @@ class BalanceSnapshots extends Table {
   DateTimeColumn get date => dateTime()();
   RealColumn get balance => real()();
   TextColumn get note => text().nullable()();
+  TextColumn get uuid => text().nullable().clientDefault(() => newSyncId('snap-'))();
+  IntColumn get updatedAt => integer().nullable().clientDefault(nowMillis)();
+  IntColumn get deletedAt => integer().nullable()();
 }
 
 @DataClassName('PaymentRow')
@@ -49,6 +76,9 @@ class Payments extends Table {
   DateTimeColumn get date => dateTime()();
   RealColumn get amount => real()();
   TextColumn get note => text().nullable()();
+  TextColumn get uuid => text().nullable().clientDefault(() => newSyncId('pay-'))();
+  IntColumn get updatedAt => integer().nullable().clientDefault(nowMillis)();
+  IntColumn get deletedAt => integer().nullable()();
 }
 
 @DataClassName('BillRow')
@@ -60,6 +90,9 @@ class Bills extends Table {
   DateTimeColumn get periodEnd => dateTime()();
   RealColumn get amountDue => real()();
   DateTimeColumn get dueDate => dateTime()();
+  TextColumn get uuid => text().nullable().clientDefault(() => newSyncId('bill-'))();
+  IntColumn get updatedAt => integer().nullable().clientDefault(nowMillis)();
+  IntColumn get deletedAt => integer().nullable()();
 }
 
 @DataClassName('AllocationRow')
@@ -68,6 +101,9 @@ class PaymentAllocations extends Table {
   IntColumn get paymentId => integer().references(Payments, #id)();
   IntColumn get billId => integer().references(Bills, #id)();
   RealColumn get amount => real()();
+  TextColumn get uuid => text().nullable().clientDefault(() => newSyncId('alloc-'))();
+  IntColumn get updatedAt => integer().nullable().clientDefault(nowMillis)();
+  IntColumn get deletedAt => integer().nullable()();
 }
 
 @DataClassName('ReadingRow')
@@ -78,6 +114,9 @@ class Readings extends Table {
   DateTimeColumn get date => dateTime()();
   RealColumn get cumulative => real()();
   TextColumn get note => text().nullable()();
+  TextColumn get uuid => text().nullable().clientDefault(() => newSyncId('read-'))();
+  IntColumn get updatedAt => integer().nullable().clientDefault(nowMillis)();
+  IntColumn get deletedAt => integer().nullable()();
 }
 
 @DataClassName('AccountEventRow')
@@ -128,6 +167,27 @@ class LedgerData {
       accounts.where((a) => a.propertyId == propertyId).toList();
 }
 
+/// 同步用：包含已软删除的行，用来把删除动作带到其他设备。
+class SyncData {
+  const SyncData({
+    required this.properties,
+    required this.accounts,
+    required this.snapshots,
+    required this.payments,
+    required this.bills,
+    required this.allocations,
+    required this.readings,
+  });
+
+  final List<PropertyRow> properties;
+  final List<AccountRow> accounts;
+  final List<SnapshotRow> snapshots;
+  final List<PaymentRow> payments;
+  final List<BillRow> bills;
+  final List<AllocationRow> allocations;
+  final List<ReadingRow> readings;
+}
+
 @DriftDatabase(
   tables: [
     Properties,
@@ -157,22 +217,80 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (m) => m.createAll(),
+        onUpgrade: (m, from, to) async {
+          if (from < 2) {
+            await m.addColumn(properties, properties.updatedAt);
+            await m.addColumn(accounts, accounts.updatedAt);
+            await m.addColumn(balanceSnapshots, balanceSnapshots.uuid);
+            await m.addColumn(balanceSnapshots, balanceSnapshots.updatedAt);
+            await m.addColumn(balanceSnapshots, balanceSnapshots.deletedAt);
+            await m.addColumn(payments, payments.uuid);
+            await m.addColumn(payments, payments.updatedAt);
+            await m.addColumn(payments, payments.deletedAt);
+            await m.addColumn(bills, bills.uuid);
+            await m.addColumn(bills, bills.updatedAt);
+            await m.addColumn(bills, bills.deletedAt);
+            await m.addColumn(paymentAllocations, paymentAllocations.uuid);
+            await m.addColumn(paymentAllocations, paymentAllocations.updatedAt);
+            await m.addColumn(paymentAllocations, paymentAllocations.deletedAt);
+            await m.addColumn(readings, readings.uuid);
+            await m.addColumn(readings, readings.updatedAt);
+            await m.addColumn(readings, readings.deletedAt);
+
+            // 旧数据补 uuid 与更新时间，保证接入同步后身份稳定。
+            const tables = ['balance_snapshots', 'payments', 'bills', 'readings'];
+            for (final table in tables) {
+              await customStatement(
+                "UPDATE $table SET uuid = 'legacy-' || id WHERE uuid IS NULL",
+              );
+            }
+            await customStatement(
+              "UPDATE payment_allocations SET uuid = 'legacy-alloc-' || id "
+              'WHERE uuid IS NULL',
+            );
+            const stamp = "CAST(strftime('%s', 'now') AS INTEGER) * 1000";
+            for (final table in [
+              'properties',
+              'accounts',
+              'balance_snapshots',
+              'payments',
+              'bills',
+              'payment_allocations',
+              'readings',
+            ]) {
+              await customStatement(
+                'UPDATE $table SET updated_at = $stamp WHERE updated_at IS NULL',
+              );
+            }
+          }
+        },
+      );
 
   Future<LedgerData> loadAll() async {
     final propertyRows = await select(properties).get();
     final accountRows = await select(accounts).get();
     final snapshotRows = await (select(balanceSnapshots)
+          ..where((t) => t.deletedAt.isNull())
           ..orderBy([(t) => OrderingTerm(expression: t.date)]))
         .get();
     final paymentRows = await (select(payments)
+          ..where((t) => t.deletedAt.isNull())
           ..orderBy([(t) => OrderingTerm(expression: t.date)]))
         .get();
     final billRows = await (select(bills)
+          ..where((t) => t.deletedAt.isNull())
           ..orderBy([(t) => OrderingTerm(expression: t.dueDate)]))
         .get();
-    final allocationRows = await select(paymentAllocations).get();
+    final allocationRows = await (select(paymentAllocations)
+          ..where((t) => t.deletedAt.isNull()))
+        .get();
     final readingRows = await (select(readings)
+          ..where((t) => t.deletedAt.isNull())
           ..orderBy([(t) => OrderingTerm(expression: t.date)]))
         .get();
 
@@ -184,6 +302,19 @@ class AppDatabase extends _$AppDatabase {
       bills: billRows,
       allocations: allocationRows,
       readings: readingRows,
+    );
+  }
+
+  /// 同步用全量数据，含软删除行。
+  Future<SyncData> loadSyncData() async {
+    return SyncData(
+      properties: await select(properties).get(),
+      accounts: await select(accounts).get(),
+      snapshots: await select(balanceSnapshots).get(),
+      payments: await select(payments).get(),
+      bills: await select(bills).get(),
+      allocations: await select(paymentAllocations).get(),
+      readings: await select(readings).get(),
     );
   }
 
@@ -251,13 +382,17 @@ class AppDatabase extends _$AppDatabase {
         name: Value(name),
         address: Value(address),
         roleLabel: Value(roleLabel),
+        updatedAt: Value(nowMillis()),
       ),
     );
   }
 
   Future<void> setPropertyArchived(String id, bool archived) {
     return (update(properties)..where((row) => row.id.equals(id))).write(
-      PropertiesCompanion(archived: Value(archived)),
+      PropertiesCompanion(
+        archived: Value(archived),
+        updatedAt: Value(nowMillis()),
+      ),
     );
   }
 
@@ -270,6 +405,7 @@ class AppDatabase extends _$AppDatabase {
       AccountsCompanion(
         name: Value(name),
         lowBalanceThreshold: Value(lowBalanceThreshold),
+        updatedAt: Value(nowMillis()),
       ),
     );
   }
@@ -287,12 +423,24 @@ class AppDatabase extends _$AppDatabase {
         date: Value(date),
         balance: Value(balance),
         note: Value(note),
+        updatedAt: Value(nowMillis()),
       ),
     );
   }
 
-  Future<void> deleteSnapshot(int id) {
-    return (delete(balanceSnapshots)..where((row) => row.id.equals(id))).go();
+  /// 软删除：保留行，让其他设备知道这条记录被删了。
+  Future<void> deleteSnapshot(int id) async {
+    final row = await (select(balanceSnapshots)
+          ..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) return;
+    final now = _nextStamp(row.updatedAt ?? 0);
+    await (update(balanceSnapshots)..where((t) => t.id.equals(id))).write(
+      BalanceSnapshotsCompanion(
+        deletedAt: Value(now),
+        updatedAt: Value(now),
+      ),
+    );
   }
 
   Future<void> updatePayment({
@@ -306,17 +454,32 @@ class AppDatabase extends _$AppDatabase {
         date: Value(date),
         amount: Value(amount),
         note: Value(note),
+        updatedAt: Value(nowMillis()),
       ),
     );
   }
 
-  /// 删除付款：账单分摊一并删除，避免留下孤儿记录。
+  /// 删除付款：账单分摊一并软删除，避免留下孤儿记录。
   Future<void> deletePayment(int id) async {
+    final row = await (select(payments)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) return;
+    final now = _nextStamp(row.updatedAt ?? 0);
     await transaction(() async {
-      await (delete(paymentAllocations)
+      await (update(paymentAllocations)
             ..where((row) => row.paymentId.equals(id)))
-          .go();
-      await (delete(payments)..where((row) => row.id.equals(id))).go();
+          .write(
+            PaymentAllocationsCompanion(
+              deletedAt: Value(now),
+              updatedAt: Value(now),
+            ),
+          );
+      await (update(payments)..where((row) => row.id.equals(id))).write(
+        PaymentsCompanion(
+          deletedAt: Value(now),
+          updatedAt: Value(now),
+        ),
+      );
     });
   }
 
@@ -335,16 +498,32 @@ class AppDatabase extends _$AppDatabase {
         periodEnd: Value(periodEnd),
         amountDue: Value(amountDue),
         dueDate: Value(dueDate),
+        updatedAt: Value(nowMillis()),
       ),
     );
   }
 
-  /// 删除账单：先清掉指向它的分摊，付款记录保留（钱确实付了）。
+  /// 删除账单：先软删除指向它的分摊，付款记录保留（钱确实付了）。
   Future<void> deleteBill(int id) async {
+    final row = await (select(bills)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) return;
+    final now = _nextStamp(row.updatedAt ?? 0);
     await transaction(() async {
-      await (delete(paymentAllocations)..where((row) => row.billId.equals(id)))
-          .go();
-      await (delete(bills)..where((row) => row.id.equals(id))).go();
+      await (update(paymentAllocations)
+            ..where((row) => row.billId.equals(id)))
+          .write(
+            PaymentAllocationsCompanion(
+              deletedAt: Value(now),
+              updatedAt: Value(now),
+            ),
+          );
+      await (update(bills)..where((row) => row.id.equals(id))).write(
+        BillsCompanion(
+          deletedAt: Value(now),
+          updatedAt: Value(now),
+        ),
+      );
     });
   }
 

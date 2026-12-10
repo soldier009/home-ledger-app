@@ -1,0 +1,94 @@
+import 'dart:convert';
+
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:home_ledger_app/data/database.dart';
+import 'package:home_ledger_app/data/seed.dart';
+import 'package:home_ledger_app/data/sync.dart';
+
+Map<String, dynamic> _wire(Map<String, dynamic> payload) =>
+    jsonDecode(jsonEncode(payload)) as Map<String, dynamic>;
+
+void main() {
+  test('加密往返：同一口令可解密，错误口令失败', () async {
+    const plain = '{"format":"home-ledger-sync"}';
+    final encrypted = await BackupCrypto.encrypt(plain, 'pass-123');
+
+    expect(encrypted, isNot(plain));
+    expect(BackupCrypto.isEncrypted(encrypted), isTrue);
+    expect(await BackupCrypto.decrypt(encrypted, 'pass-123'), plain);
+    await expectLater(
+      BackupCrypto.decrypt(encrypted, 'wrong-pass'),
+      throwsA(isA<SyncException>()),
+    );
+  });
+
+  test('口令为空时保持明文', () async {
+    const plain = '{"a":1}';
+    expect(await BackupCrypto.encrypt(plain, ''), plain);
+    expect(BackupCrypto.isEncrypted(plain), isFalse);
+  });
+
+  test('新设备合并后条数一致，重复合并不翻倍', () async {
+    final source = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedIfEmpty(source);
+    final payload = buildSyncPayload(await source.loadSyncData());
+
+    final target = AppDatabase.forTesting(NativeDatabase.memory());
+    await mergeSyncPayload(target, _wire(payload));
+    await mergeSyncPayload(target, _wire(payload));
+
+    final expected = await source.loadAll();
+    final actual = await target.loadAll();
+    expect(actual.properties.length, expected.properties.length);
+    expect(actual.accounts.length, expected.accounts.length);
+    expect(actual.snapshots.length, expected.snapshots.length);
+    expect(actual.payments.length, expected.payments.length);
+    expect(actual.bills.length, expected.bills.length);
+    expect(actual.allocations.length, expected.allocations.length);
+    expect(actual.readings.length, expected.readings.length);
+
+    await source.close();
+    await target.close();
+  });
+
+  test('一端的删除会同步到另一端', () async {
+    final source = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedIfEmpty(source);
+    final target = AppDatabase.forTesting(NativeDatabase.memory());
+    await mergeSyncPayload(target, _wire(buildSyncPayload(await source.loadSyncData())));
+
+    final before = (await source.loadAll()).snapshots;
+    expect(before, isNotEmpty);
+    await source.deleteSnapshot(before.first.id);
+    expect((await source.loadAll()).snapshots.length, before.length - 1);
+
+    await mergeSyncPayload(
+      target,
+      _wire(buildSyncPayload(await source.loadSyncData())),
+    );
+    expect((await target.loadAll()).snapshots.length, before.length - 1);
+
+    await source.close();
+    await target.close();
+  });
+
+  test('覆盖恢复得到与云端一致的数据', () async {
+    final source = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedIfEmpty(source);
+    final payload = buildSyncPayload(await source.loadSyncData());
+
+    final target = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedIfEmpty(target);
+    final report = await restoreFromPayload(target, _wire(payload));
+
+    final expected = await source.loadAll();
+    expect(report.snapshots, expected.snapshots.length);
+    expect((await target.loadAll()).snapshots.length, expected.snapshots.length);
+    expect((await target.loadAll()).payments.length, expected.payments.length);
+    expect((await target.loadAll()).allocations.length, expected.allocations.length);
+
+    await source.close();
+    await target.close();
+  });
+}

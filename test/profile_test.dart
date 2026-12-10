@@ -9,8 +9,13 @@ import 'package:home_ledger_app/data/seed.dart';
 import 'package:home_ledger_app/domain/export.dart';
 import 'package:home_ledger_app/ui/screens/profile_screen.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   test('导出 JSON 包含各表数据且可解析', () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     await seedIfEmpty(db);
