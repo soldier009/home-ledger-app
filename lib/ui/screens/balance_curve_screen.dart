@@ -262,7 +262,7 @@ class _BalanceCurveScreenState extends ConsumerState<BalanceCurveScreen> {
       const Padding(
         padding: EdgeInsets.symmetric(horizontal: 3),
         child: Text(
-          '两端都是真实快照才算“真实”；缺月或跨月按天估算并标黄；最后一点之后显示“待记录”，不当作 0。',
+          '两条快照都在同一个月：标「当月完整」，整段费用全额计入该月；跨月无法判断归属，标「跨月分摊」并按天数折算；最后一段仍在本月则标「本月进行中」。',
           style: TextStyle(
             fontSize: 9,
             color: Color(0xFFA19D96),
@@ -283,7 +283,7 @@ class _BalanceCurveScreenState extends ConsumerState<BalanceCurveScreen> {
       spacing: 12,
       runSpacing: 4,
       children: [
-        _legendItem(_kind.color, '真实记录'),
+        _legendItem(_kind.color, '已记录'),
         _legendItem(_kind.softColor, '进行中'),
         _legendItem(const Color(0xFFB7B2AA), '待记录'),
       ],

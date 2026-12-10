@@ -13,9 +13,9 @@ enum IntervalStatus { real, estimated, ongoing }
 
 extension IntervalStatusLabel on IntervalStatus {
   String get label => switch (this) {
-        IntervalStatus.real => '真实',
-        IntervalStatus.estimated => '估算·跨月',
-        IntervalStatus.ongoing => '进行中',
+        IntervalStatus.real => '当月完整',
+        IntervalStatus.estimated => '跨月分摊',
+        IntervalStatus.ongoing => '本月进行中',
       };
 }
 
