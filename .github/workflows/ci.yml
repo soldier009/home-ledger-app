@@ -116,8 +116,8 @@ jobs:
       - name: 运行测试
         run: flutter test
 
-      - name: 构建 Web（本地自带 CanvasKit，不依赖 gstatic CDN）
-        run: flutter build web --release --no-web-resources-cdn --base-href "/${{ github.event.repository.name }}/"
+      - name: 构建 Web（相对路径 + 本地 CanvasKit，便于走 CDN 镜像）
+        run: flutter build web --release --no-web-resources-cdn --base-href "./"
 
       # APK 不再随每次推送构建：优先用本次产物，否则复用 latest Release 里的那一份
       - name: 取出本次构建的 APK（若有）
@@ -148,6 +148,21 @@ jobs:
           else
             echo "没有可用 APK，跳过挂载"
           fi
+
+      # GitHub Pages 在国内常被限速，额外把产物推到 web-dist 分支，
+      # 供 jsDelivr / raw.githack 等 CDN 读取，作为备用访问入口。
+      - name: 发布 Web 产物到 web-dist 分支（CDN 镜像）
+        run: |
+          rm -rf /tmp/webdist && mkdir -p /tmp/webdist
+          cp -r build/web/. /tmp/webdist/
+          cd /tmp/webdist
+          git init -q
+          git checkout -q -b web-dist
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "web build ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" web-dist
 
       - name: 上传 Pages 产物
         uses: actions/upload-pages-artifact@v3
