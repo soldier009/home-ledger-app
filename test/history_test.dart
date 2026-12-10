@@ -15,10 +15,10 @@ void main() {
 
     var data = await db.loadAll();
     final now = DateTime.now();
-    final lastMonth = DateTime(now.year, now.month - 1, 1);
-    final before = LedgerCalc.monthReport(data, 'p1', lastMonth, now);
-
     final payment = data.payments.first;
+    final month = DateTime(payment.date.year, payment.date.month, 1);
+    final before = LedgerCalc.monthReport(data, 'p1', month, now).paid;
+
     await db.updatePayment(
       id: payment.id,
       date: payment.date,
@@ -26,8 +26,8 @@ void main() {
     );
 
     data = await db.loadAll();
-    final after = LedgerCalc.monthReport(data, 'p1', lastMonth, now);
-    expect(after.paid, greaterThan(before.paid));
+    final after = LedgerCalc.monthReport(data, 'p1', month, now).paid;
+    expect(after, closeTo(before + 100, 0.01));
 
     await db.close();
   });
