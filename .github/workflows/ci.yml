@@ -113,6 +113,20 @@ jobs:
       - name: 生成 Drift 代码
         run: dart run build_runner build --delete-conflicting-outputs
 
+      # 仓库里提交了 database.g.dart，生成结果变化时回写，避免本地构建用到旧代码
+      - name: 回写 Drift 生成代码
+        if: github.event_name == 'push'
+        run: |
+          if git diff --quiet -- lib/data/database.g.dart; then
+            echo "生成代码无变化"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add lib/data/database.g.dart
+            git commit -m "chore: 更新 Drift 生成代码 [skip ci]"
+            git push
+          fi
+
       - name: 静态检查
         run: flutter analyze
 
