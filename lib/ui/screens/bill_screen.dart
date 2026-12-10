@@ -308,16 +308,20 @@ class _BillScreenState extends ConsumerState<BillScreen> {
             const Divider(height: 1, color: AppColors.lineSoft),
             _formRow(
               '账期',
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _fullDateText(_periodStart, () => _editPeriodStart()),
-                  const Text(
-                    ' ~ ',
-                    style: TextStyle(fontSize: 10, color: AppColors.sub),
-                  ),
-                  _fullDateText(_periodEnd, () => _editPeriodEnd()),
-                ],
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _fullDateText(_periodStart, () => _editPeriodStart()),
+                    const Text(
+                      ' ~ ',
+                      style: TextStyle(fontSize: 10, color: AppColors.sub),
+                    ),
+                    _fullDateText(_periodEnd, () => _editPeriodEnd()),
+                  ],
+                ),
               ),
             ),
             const Divider(height: 1, color: AppColors.lineSoft),
