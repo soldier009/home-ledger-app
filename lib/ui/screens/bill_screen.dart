@@ -311,19 +311,19 @@ class _BillScreenState extends ConsumerState<BillScreen> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _dateText(_periodStart, () => _editPeriodStart()),
+                  _fullDateText(_periodStart, () => _editPeriodStart()),
                   const Text(
-                    ' 至 ',
+                    ' ~ ',
                     style: TextStyle(fontSize: 10, color: AppColors.sub),
                   ),
-                  _dateText(_periodEnd, () => _editPeriodEnd()),
+                  _fullDateText(_periodEnd, () => _editPeriodEnd()),
                 ],
               ),
             ),
             const Divider(height: 1, color: AppColors.lineSoft),
             _formRow('应缴金额', _moneyField(_amountController, '0.00')),
             const Divider(height: 1, color: AppColors.lineSoft),
-            _formRow('缴费截止', _dateText(_dueDate, () => _editDueDate())),
+            _formRow('缴费截止', _fullDateText(_dueDate, () => _editDueDate())),
           ],
         ),
       ),
@@ -476,7 +476,7 @@ class _BillScreenState extends ConsumerState<BillScreen> {
           children: [
             _formRow('缴费金额', _moneyField(_payController, '0.00')),
             const Divider(height: 1, color: AppColors.lineSoft),
-            _formRow('缴费日期', _dateText(_payDate, () => _editPayDate())),
+            _formRow('缴费日期', _fullDateText(_payDate, () => _editPayDate())),
             const Divider(height: 1, color: AppColors.lineSoft),
             _formRow(
               '缴费后待缴',
@@ -632,8 +632,13 @@ class _BillScreenState extends ConsumerState<BillScreen> {
             label,
             style: const TextStyle(fontSize: 11.5, color: Color(0xFF6D6A64)),
           ),
-          const Spacer(),
-          Flexible(child: value),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: value,
+            ),
+          ),
         ],
       ),
     );
@@ -729,13 +734,8 @@ class _BillScreenState extends ConsumerState<BillScreen> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Text(
-          '¥',
-          style: TextStyle(fontSize: 11.5, color: Color(0xFFB7B2AA)),
-        ),
-        const SizedBox(width: 3),
         SizedBox(
-          width: 94,
+          width: 96,
           child: TextField(
             controller: controller,
             textAlign: TextAlign.right,
@@ -743,6 +743,7 @@ class _BillScreenState extends ConsumerState<BillScreen> {
             style: const TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
+              color: Color(0xFF2C2A27),
             ),
             decoration: InputDecoration(
               isDense: true,
@@ -756,11 +757,17 @@ class _BillScreenState extends ConsumerState<BillScreen> {
             ),
           ),
         ),
+        const SizedBox(width: 3),
+        const Text(
+          '元',
+          style: TextStyle(fontSize: 11.5, color: Color(0xFFB7B2AA)),
+        ),
       ],
     );
   }
 
-  Widget _dateText(DateTime date, VoidCallback onTap) {
+  /// 完整日期（含年份），用于账期、截止日、缴费日期。
+  Widget _fullDateText(DateTime date, VoidCallback onTap) {
     return GestureDetector(
       onTap: onTap,
       child: Row(
@@ -769,15 +776,15 @@ class _BillScreenState extends ConsumerState<BillScreen> {
           Text(
             DateFormat('yyyy-MM-dd').format(date),
             style: const TextStyle(
-              fontSize: 11.5,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
               color: Color(0xFF2C2A27),
             ),
           ),
-          const SizedBox(width: 5),
+          const SizedBox(width: 2),
           const Icon(
             Icons.keyboard_arrow_down_rounded,
-            size: 17,
+            size: 16,
             color: Color(0xFFB7B2AA),
           ),
         ],

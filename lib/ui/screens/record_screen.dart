@@ -346,8 +346,13 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
             label,
             style: const TextStyle(fontSize: 11.5, color: Color(0xFF6D6A64)),
           ),
-          const Spacer(),
-          value,
+          const SizedBox(width: 12),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: value,
+            ),
+          ),
         ],
       ),
     );
@@ -444,13 +449,8 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Text(
-          '¥',
-          style: TextStyle(fontSize: 11.5, color: Color(0xFFB7B2AA)),
-        ),
-        const SizedBox(width: 3),
         SizedBox(
-          width: 94,
+          width: 96,
           child: TextField(
             controller: controller,
             textAlign: TextAlign.right,
@@ -470,6 +470,11 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
               ),
             ),
           ),
+        ),
+        const SizedBox(width: 3),
+        const Text(
+          '元',
+          style: TextStyle(fontSize: 11.5, color: Color(0xFFB7B2AA)),
         ),
       ],
     );
