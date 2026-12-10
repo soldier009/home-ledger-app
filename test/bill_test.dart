@@ -77,7 +77,12 @@ void main() {
       expect(find.text('记账单'), findsOneWidget);
       expect(find.text('缴账单'), findsOneWidget);
       // RenderFlex 溢出会以异常形式抛给 tester
-      expect(tester.takeException(), isNull);
+      final firstError = tester.takeException();
+      if (firstError is FlutterError) {
+        // ignore: avoid_print
+        print('WIDTH=$width ERROR=\n${firstError.toStringDeep()}');
+      }
+      expect(firstError, isNull);
 
       await tester.tap(find.text('缴账单'));
       await tester.pumpAndSettle();
