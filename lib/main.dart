@@ -5,11 +5,11 @@ import 'data/database.dart';
 import 'data/providers.dart';
 import 'data/seed.dart';
 import 'ui/screens/overview_screen.dart';
+import 'ui/screens/profile_screen.dart';
 import 'ui/screens/property_screen.dart';
 import 'ui/screens/record_screen.dart';
 import 'ui/screens/report_screen.dart';
 import 'ui/theme.dart';
-import 'ui/widgets/common.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -55,11 +55,7 @@ class _MainShellState extends ConsumerState<MainShell> {
     OverviewScreen(),
     ReportScreen(),
     PropertyScreen(),
-    _PlaceholderScreen(
-      icon: Icons.person_rounded,
-      title: '我的',
-      subtitle: '提醒阈值、免打扰与加密备份设置，将在下一步接入。',
-    ),
+    ProfileScreen(),
   ];
 
   void _openRecord() {
@@ -159,49 +155,3 @@ class _BottomBar extends StatelessWidget {
   }
 }
 
-class _PlaceholderScreen extends StatelessWidget {
-  const _PlaceholderScreen({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-              child: Row(
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.4,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: EmptyPlaceholder(
-                icon: icon,
-                title: '$title · 即将接入',
-                subtitle: subtitle,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
