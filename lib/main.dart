@@ -5,6 +5,7 @@ import 'data/database.dart';
 import 'data/providers.dart';
 import 'data/seed.dart';
 import 'ui/screens/overview_screen.dart';
+import 'ui/screens/property_screen.dart';
 import 'ui/screens/record_screen.dart';
 import 'ui/screens/report_screen.dart';
 import 'ui/theme.dart';
@@ -53,11 +54,7 @@ class _MainShellState extends ConsumerState<MainShell> {
   static const _screens = [
     OverviewScreen(),
     ReportScreen(),
-    _PlaceholderScreen(
-      icon: Icons.apartment_rounded,
-      title: '房产',
-      subtitle: '多套房的账户、账单与缴费记录，将在下一步接入。',
-    ),
+    PropertyScreen(),
     _PlaceholderScreen(
       icon: Icons.person_rounded,
       title: '我的',

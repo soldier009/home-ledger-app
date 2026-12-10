@@ -221,6 +221,59 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  // ------------------------------------------------------------ 房产与账户
+
+  Future<String> addProperty({
+    required String name,
+    String? address,
+    String roleLabel = '自住',
+  }) async {
+    final id = 'p${DateTime.now().microsecondsSinceEpoch}';
+    await into(properties).insert(
+      PropertiesCompanion.insert(
+        id: id,
+        name: name,
+        address: Value(address),
+        roleLabel: Value(roleLabel),
+      ),
+    );
+    return id;
+  }
+
+  Future<void> updateProperty({
+    required String id,
+    required String name,
+    String? address,
+    required String roleLabel,
+  }) {
+    return (update(properties)..where((row) => row.id.equals(id))).write(
+      PropertiesCompanion(
+        name: Value(name),
+        address: Value(address),
+        roleLabel: Value(roleLabel),
+      ),
+    );
+  }
+
+  Future<void> setPropertyArchived(String id, bool archived) {
+    return (update(properties)..where((row) => row.id.equals(id))).write(
+      PropertiesCompanion(archived: Value(archived)),
+    );
+  }
+
+  Future<void> updateAccount({
+    required String id,
+    required String name,
+    double? lowBalanceThreshold,
+  }) {
+    return (update(accounts)..where((row) => row.id.equals(id))).write(
+      AccountsCompanion(
+        name: Value(name),
+        lowBalanceThreshold: Value(lowBalanceThreshold),
+      ),
+    );
+  }
+
   // ------------------------------------------------------------ 修改与删除
 
   Future<void> updateSnapshot({
@@ -313,7 +366,7 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  /// 新建账户（房产页尚未开发时，账单页用它补建出账类账户）。
+  /// 新建账户（房产页 / 账单页补建账户都用它）。
   Future<String> addAccount({
     required String propertyId,
     required String kind,
