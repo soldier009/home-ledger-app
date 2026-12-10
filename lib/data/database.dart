@@ -221,6 +221,80 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  // ------------------------------------------------------------ 修改与删除
+
+  Future<void> updateSnapshot({
+    required int id,
+    required DateTime date,
+    required double balance,
+    String? note,
+  }) {
+    return (update(balanceSnapshots)..where((row) => row.id.equals(id))).write(
+      BalanceSnapshotsCompanion(
+        date: Value(date),
+        balance: Value(balance),
+        note: Value(note),
+      ),
+    );
+  }
+
+  Future<void> deleteSnapshot(int id) {
+    return (delete(balanceSnapshots)..where((row) => row.id.equals(id))).go();
+  }
+
+  Future<void> updatePayment({
+    required int id,
+    required DateTime date,
+    required double amount,
+    String? note,
+  }) {
+    return (update(payments)..where((row) => row.id.equals(id))).write(
+      PaymentsCompanion(
+        date: Value(date),
+        amount: Value(amount),
+        note: Value(note),
+      ),
+    );
+  }
+
+  /// 删除付款：账单分摊一并删除，避免留下孤儿记录。
+  Future<void> deletePayment(int id) async {
+    await transaction(() async {
+      await (delete(paymentAllocations)
+            ..where((row) => row.paymentId.equals(id)))
+          .go();
+      await (delete(payments)..where((row) => row.id.equals(id))).go();
+    });
+  }
+
+  Future<void> updateBill({
+    required int id,
+    required String title,
+    required DateTime periodStart,
+    required DateTime periodEnd,
+    required double amountDue,
+    required DateTime dueDate,
+  }) {
+    return (update(bills)..where((row) => row.id.equals(id))).write(
+      BillsCompanion(
+        title: Value(title),
+        periodStart: Value(periodStart),
+        periodEnd: Value(periodEnd),
+        amountDue: Value(amountDue),
+        dueDate: Value(dueDate),
+      ),
+    );
+  }
+
+  /// 删除账单：先清掉指向它的分摊，付款记录保留（钱确实付了）。
+  Future<void> deleteBill(int id) async {
+    await transaction(() async {
+      await (delete(paymentAllocations)..where((row) => row.billId.equals(id)))
+          .go();
+      await (delete(bills)..where((row) => row.id.equals(id))).go();
+    });
+  }
+
   Future<int> addReading({
     required String accountId,
     required String propertyId,

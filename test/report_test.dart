@@ -74,6 +74,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
+      // 切到年度视图，12 个月柱状与按月明细也不能溢出
+      await tester.tap(find.text('年'));
+      await tester.pumpAndSettle();
+      expect(find.text('按月明细'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
       await db.close();
     }
     tester.view.reset();

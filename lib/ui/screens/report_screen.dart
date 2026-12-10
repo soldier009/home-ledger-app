@@ -10,6 +10,7 @@ import '../../domain/models.dart';
 import '../../domain/money.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'history_screen.dart';
 
 /// 报表：两张口径不同的表。
 /// 消耗费用＝按账期归属（权责发生制），实付统计＝按付款日期（现金流）。
@@ -22,6 +23,7 @@ class ReportScreen extends ConsumerStatefulWidget {
 
 class _ReportScreenState extends ConsumerState<ReportScreen> {
   int _tab = 0;
+  bool _yearMode = false;
   late DateTime _month = _monthOf(DateTime.now());
 
   static DateTime _monthOf(DateTime date) => DateTime(date.year, date.month, 1);
@@ -29,9 +31,17 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
   bool get _isCurrentMonth =>
       _month.year == DateTime.now().year && _month.month == DateTime.now().month;
 
+  bool get _isCurrentYear => _month.year == DateTime.now().year;
+
   void _shiftMonth(int delta) {
     final next = DateTime(_month.year, _month.month + delta, 1);
     if (next.isAfter(_monthOf(DateTime.now()))) return;
+    setState(() => _month = next);
+  }
+
+  void _shiftYear(int delta) {
+    final next = DateTime(_month.year + delta, _month.month, 1);
+    if (next.year > DateTime.now().year) return;
     setState(() => _month = next);
   }
 
@@ -66,7 +76,12 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
 
   Widget _buildBody(LedgerData data, String? propertyId) {
     final today = DateTime.now();
-    final report = LedgerCalc.monthReport(data, propertyId, _month, today);
+    final report = _yearMode
+        ? null
+        : LedgerCalc.monthReport(data, propertyId, _month, today);
+    final yearReport = _yearMode
+        ? LedgerCalc.yearReport(data, propertyId, _month.year, today)
+        : null;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 110),
@@ -87,9 +102,13 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
         ),
         const SizedBox(height: 12),
         if (_tab == 0)
-          ..._expenseTab(data, propertyId, report, today)
+          ...(_yearMode
+              ? _yearExpenseTab(yearReport!, today)
+              : _expenseTab(data, propertyId, report!, today))
         else
-          ..._paidTab(data, propertyId, report),
+          ...(_yearMode
+              ? _yearPaidTab(yearReport!)
+              : _paidTab(data, propertyId, report!)),
       ],
     );
   }
@@ -107,8 +126,52 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
           ),
         ),
         const Spacer(),
+        _modeToggle(),
+        const SizedBox(width: 6),
         _monthSwitcher(),
       ],
+    );
+  }
+
+  Widget _modeToggle() {
+    const labels = ['月', '年'];
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEFEDE8),
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < labels.length; i++)
+            GestureDetector(
+              onTap: () => setState(() => _yearMode = i == 1),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: (_yearMode ? 1 : 0) == i
+                      ? AppColors.card
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  labels[i],
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: (_yearMode ? 1 : 0) == i
+                        ? AppColors.green
+                        : const Color(0xFF6D6A64),
+                    fontWeight: (_yearMode ? 1 : 0) == i
+                        ? FontWeight.w700
+                        : FontWeight.w400,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -123,9 +186,12 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _arrow(Icons.chevron_left_rounded, () => _shiftMonth(-1)),
+          _arrow(
+            Icons.chevron_left_rounded,
+            _yearMode ? () => _shiftYear(-1) : () => _shiftMonth(-1),
+          ),
           Text(
-            monthLabelCn(_month),
+            _yearMode ? '${_month.year}年' : monthLabelCn(_month),
             style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
@@ -134,7 +200,9 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
           ),
           _arrow(
             Icons.chevron_right_rounded,
-            _isCurrentMonth ? null : () => _shiftMonth(1),
+            _yearMode
+                ? (_isCurrentYear ? null : () => _shiftYear(1))
+                : (_isCurrentMonth ? null : () => _shiftMonth(1)),
           ),
         ],
       ),
@@ -263,6 +331,313 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     );
   }
 
+  // ------------------------------------------------------------ 年度视图
+
+  static int _daysInYear(int year) =>
+      DateTime(year + 1, 1, 1).difference(DateTime(year, 1, 1)).inDays;
+
+  List<Widget> _yearExpenseTab(YearReport report, DateTime today) {
+    final yearDays = _daysInYear(report.year);
+    final elapsed = _isCurrentYear
+        ? LedgerCalc.daysBetween(
+              DateTime(report.year, 1, 1),
+              LedgerCalc.dateOnly(today),
+            ) +
+            1
+        : yearDays;
+    final daily = report.expense / math.max(1, elapsed);
+    final previousDaily = report.previousExpense / math.max(1, yearDays);
+    final deltaPercent =
+        previousDaily <= 0 ? null : (daily - previousDaily) / previousDaily * 100;
+
+    return [
+      AppCard(
+        padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _isCurrentYear ? '全年消耗 · 截至今日' : '全年消耗',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          color: AppColors.sub,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        yuan(report.expense),
+                        style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.8,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                _deltaBadge(deltaPercent),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              '日均 ${yuan(daily)} · 去年日均 ${yuan(previousDaily)}'
+              ' · 去年全年 ${yuan(report.previousExpense)}',
+              style: const TextStyle(fontSize: 10, color: AppColors.sub),
+            ),
+          ],
+        ),
+      ),
+      SectionHeader(title: '费用构成', trailing: _hint('${report.year}年')),
+      _kindBars(
+        report.expenseByKind,
+        report.expense,
+        emptyHint: '今年还没有可归属的消耗',
+      ),
+      SectionHeader(
+        title: '逐月消耗',
+        trailing: _hint(_isCurrentYear ? '灰色为未到月份' : ''),
+      ),
+      _yearTrend(report),
+      SectionHeader(title: '按月明细', trailing: _hint('消耗 / 实付')),
+      _monthTable(report),
+      const SizedBox(height: 6),
+      const Text(
+        '年度数字由各月汇总而来，跨月区间仍按天摊到各月，所以全年合计与全年实付不一致。',
+        style: TextStyle(fontSize: 9, color: Color(0xFFA19D96), height: 1.6),
+      ),
+    ];
+  }
+
+  List<Widget> _yearPaidTab(YearReport report) {
+    return [
+      AppCard(
+        padding: const EdgeInsets.fromLTRB(16, 15, 16, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${report.year}年实付 · 按付款日期',
+              style: const TextStyle(fontSize: 10.5, color: AppColors.sub),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              yuan(report.paid),
+              style: const TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.8,
+                color: AppColors.ink,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: _paidSplit('预存充值', report.recharge, AppColors.green2),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _paidSplit('账单缴费', report.billPayment, AppColors.purple),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '共 ${report.paymentCount} 笔',
+              style: const TextStyle(fontSize: 9, color: Color(0xFFA19D96)),
+            ),
+          ],
+        ),
+      ),
+      SectionHeader(title: '实付与消耗的差', trailing: _hint('口径不同')),
+      _diffCard(report.paid, report.expense),
+      SectionHeader(title: '按类别', trailing: _hint('全年实付')),
+      _kindBars(
+        report.paidByKind,
+        report.paid,
+        emptyHint: '今年还没有付款记录',
+      ),
+      SectionHeader(title: '按月明细', trailing: _hint('消耗 / 实付')),
+      _monthTable(report),
+      const SizedBox(height: 6),
+      const Text(
+        '充值是预存、账单是后付，两者都算实付；年度看的是这一年实际支出多少钱。',
+        style: TextStyle(fontSize: 9, color: Color(0xFFA19D96), height: 1.6),
+      ),
+    ];
+  }
+
+  Widget _yearTrend(YearReport report) {
+    final byMonth = {for (final m in report.months) m.month.month: m};
+    var maxValue = 0.0;
+    for (final month in report.months) {
+      maxValue = math.max(maxValue, month.expense);
+    }
+    final safeMax = maxValue <= 0 ? 1.0 : maxValue;
+    final nowMonth = DateTime.now().month;
+
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+      child: SizedBox(
+        height: 92,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (var month = 1; month <= 12; month++)
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Container(
+                      height: 6 + 54 * ((byMonth[month]?.expense ?? 0) / safeMax),
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      decoration: BoxDecoration(
+                        color: byMonth[month] == null
+                            ? AppColors.lineSoft
+                            : (_isCurrentYear && month == nowMonth)
+                                ? AppColors.green
+                                : AppColors.greenSoft,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      '$month',
+                      style: TextStyle(
+                        fontSize: 8,
+                        color: byMonth[month] == null
+                            ? const Color(0xFFC9C4BA)
+                            : (_isCurrentYear && month == nowMonth)
+                                ? AppColors.ink
+                                : AppColors.sub,
+                        fontWeight: (_isCurrentYear && month == nowMonth)
+                            ? FontWeight.w700
+                            : FontWeight.w400,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _monthTable(YearReport report) {
+    if (report.months.isEmpty) {
+      return AppCard(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+        child: Text(
+          '${report.year}年还没有数据。',
+          style: const TextStyle(fontSize: 10.5, color: AppColors.sub),
+        ),
+      );
+    }
+
+    final nowMonth = DateTime.now().month;
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: const [
+                Expanded(
+                  flex: 3,
+                  child: Text(
+                    '月份',
+                    style: TextStyle(fontSize: 9, color: AppColors.sub),
+                  ),
+                ),
+                Expanded(
+                  flex: 4,
+                  child: Text(
+                    '消耗',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(fontSize: 9, color: AppColors.sub),
+                  ),
+                ),
+                Expanded(
+                  flex: 4,
+                  child: Text(
+                    '实付',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(fontSize: 9, color: AppColors.sub),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          for (final month in report.months)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: AppColors.lineSoft)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: Text(
+                      '${month.month.month}月',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: _isCurrentYear && month.month.month == nowMonth
+                            ? AppColors.ink
+                            : const Color(0xFF45423D),
+                        fontWeight: _isCurrentYear && month.month.month == nowMonth
+                            ? FontWeight.w700
+                            : FontWeight.w400,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 4,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        yuan(month.expense),
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.ink,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 4,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        month.paid <= 0 ? '—' : yuan(month.paid),
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          color: Color(0xFF45423D),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   // ------------------------------------------------------------ 实付统计
 
   List<Widget> _paidTab(
@@ -271,7 +646,6 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     MonthReport report,
   ) {
     final lines = _paymentLines(data, propertyId);
-    final diff = report.paid - report.expense;
 
     return [
       AppCard(
@@ -317,46 +691,24 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
         ),
       ),
       SectionHeader(title: '实付与消耗的差', trailing: _hint('口径不同')),
-      AppCard(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  '${diff >= 0 ? '+' : '−'}${yuan(diff.abs())}',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.4,
-                    color: diff >= 0 ? AppColors.green2 : AppColors.amber,
-                  ),
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: Text(
-                    diff >= 0 ? '本月多付，钱变成了余额' : '本月少付，靠之前的余额在撑',
-                    style: const TextStyle(fontSize: 10, color: AppColors.sub),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 7),
-            Text(
-              '实付 ${yuan(report.paid)} − 消耗 ${yuan(report.expense)}',
-              style: const TextStyle(fontSize: 9.5, color: Color(0xFFA19D96)),
-            ),
-          ],
-        ),
-      ),
+      _diffCard(report.paid, report.expense, unit: '本月'),
       SectionHeader(title: '按类别', trailing: _hint('本月实付')),
       _kindBars(report.paidByKind, report.paid, emptyHint: '本月还没有付款记录'),
       SectionHeader(
         title: '付款明细',
-        trailing: _hint('共 ${report.paymentCount} 笔'),
+        trailing: GestureDetector(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const HistoryScreen()),
+          ),
+          child: Text(
+            '共 ${report.paymentCount} 笔 · 全部 ›',
+            style: const TextStyle(
+              fontSize: 9,
+              color: AppColors.green2,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
       ),
       if (lines.isEmpty)
         AppCard(
@@ -383,6 +735,46 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       ),
       const SizedBox(height: 4),
     ];
+  }
+
+  Widget _diffCard(double paid, double expense, {String unit = '全年'}) {
+    final diff = paid - expense;
+    final up = diff >= 0;
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                '${up ? '+' : '−'}${yuan(diff.abs())}',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.4,
+                  color: up ? AppColors.green2 : AppColors.amber,
+                ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  up ? '$unit多付，钱变成了余额' : '$unit少付，靠之前的余额在撑',
+                  style: const TextStyle(fontSize: 10, color: AppColors.sub),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          Text(
+            '实付 ${yuan(paid)} − 消耗 ${yuan(expense)}',
+            style: const TextStyle(fontSize: 9.5, color: Color(0xFFA19D96)),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _paidSplit(String label, double amount, Color color) {

@@ -345,6 +345,63 @@ class LedgerCalc {
     );
   }
 
+  /// 年度报表：逐月汇总，未来月份不参与统计。
+  static YearReport yearReport(
+    LedgerData data,
+    String? propertyId,
+    int year,
+    DateTime today,
+  ) {
+    final currentMonth = DateTime(today.year, today.month, 1);
+    final months = <MonthReport>[];
+    for (var month = 1; month <= 12; month++) {
+      final start = DateTime(year, month, 1);
+      if (start.isAfter(currentMonth)) break;
+      months.add(monthReport(data, propertyId, start, today));
+    }
+
+    var previousExpense = 0.0;
+    for (var month = 1; month <= 12; month++) {
+      previousExpense +=
+          monthReport(data, propertyId, DateTime(year - 1, month, 1), today)
+              .expense;
+    }
+
+    final expenseByKind = {for (final kind in UtilityKind.values) kind: 0.0};
+    final paidByKind = {for (final kind in UtilityKind.values) kind: 0.0};
+    var expense = 0.0;
+    var paid = 0.0;
+    var recharge = 0.0;
+    var billPayment = 0.0;
+    var paymentCount = 0;
+
+    for (final month in months) {
+      expense += month.expense;
+      paid += month.paid;
+      recharge += month.recharge;
+      billPayment += month.billPayment;
+      paymentCount += month.paymentCount;
+      for (final kind in UtilityKind.values) {
+        expenseByKind[kind] =
+            expenseByKind[kind]! + (month.expenseByKind[kind] ?? 0);
+        paidByKind[kind] = paidByKind[kind]! + (month.paidByKind[kind] ?? 0);
+      }
+    }
+
+    return YearReport(
+      year: year,
+      months: months,
+      expense: expense,
+      expenseByKind: expenseByKind,
+      previousExpense: previousExpense,
+      paid: paid,
+      paidByKind: paidByKind,
+      recharge: recharge,
+      billPayment: billPayment,
+      paymentCount: paymentCount,
+    );
+  }
+
   /// 以 [month] 为最新一个月，往前取 [count] 个月的消耗费用。
   static List<MonthExpensePoint> expenseSeries(
     LedgerData data,

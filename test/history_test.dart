@@ -1,0 +1,105 @@
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:home_ledger_app/data/database.dart';
+import 'package:home_ledger_app/data/providers.dart';
+import 'package:home_ledger_app/data/seed.dart';
+import 'package:home_ledger_app/domain/calc.dart';
+import 'package:home_ledger_app/ui/screens/history_screen.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  test('修改付款金额会反映到报表实付', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedIfEmpty(db);
+
+    var data = await db.loadAll();
+    final now = DateTime.now();
+    final lastMonth = DateTime(now.year, now.month - 1, 1);
+    final before = LedgerCalc.monthReport(data, 'p1', lastMonth, now);
+
+    final payment = data.payments.first;
+    await db.updatePayment(
+      id: payment.id,
+      date: payment.date,
+      amount: payment.amount + 100,
+    );
+
+    data = await db.loadAll();
+    final after = LedgerCalc.monthReport(data, 'p1', lastMonth, now);
+    expect(after.paid, greaterThan(before.paid));
+
+    await db.close();
+  });
+
+  test('删除付款会同时清掉账单分摊', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedIfEmpty(db);
+
+    final data = await db.loadAll();
+    final payment = data.payments.first;
+    expect(
+      data.allocations.where((item) => item.paymentId == payment.id),
+      isNotEmpty,
+    );
+
+    await db.deletePayment(payment.id);
+
+    final after = await db.loadAll();
+    expect(after.payments.any((item) => item.id == payment.id), isFalse);
+    expect(
+      after.allocations.any((item) => item.paymentId == payment.id),
+      isFalse,
+    );
+
+    await db.close();
+  });
+
+  test('删除账单保留下已缴的付款记录', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedIfEmpty(db);
+
+    var data = await db.loadAll();
+    final bill = data.bills.firstWhere(
+      (item) => data.allocations.any((a) => a.billId == item.id),
+    );
+    final paymentsBefore = data.payments.length;
+
+    await db.deleteBill(bill.id);
+
+    data = await db.loadAll();
+    expect(data.bills.any((item) => item.id == bill.id), isFalse);
+    expect(data.allocations.any((item) => item.billId == bill.id), isFalse);
+    expect(data.payments.length, paymentsBefore);
+
+    await db.close();
+  });
+
+  testWidgets('记录历史页在常见尺寸下不溢出', (tester) async {
+    for (final width in [360.0, 390.0]) {
+      tester.view.physicalSize = Size(width * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      await seedIfEmpty(db);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: const MaterialApp(home: HistoryScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('记录历史'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('账单').first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await db.close();
+    }
+    tester.view.reset();
+  });
+}

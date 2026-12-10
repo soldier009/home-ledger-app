@@ -195,3 +195,38 @@ class MonthExpensePoint {
   final DateTime month;
   final double total;
 }
+
+/// 年度报表：把 12 个月的结果汇总，并保留逐月明细。
+class YearReport {
+  const YearReport({
+    required this.year,
+    required this.months,
+    required this.expense,
+    required this.expenseByKind,
+    required this.previousExpense,
+    required this.paid,
+    required this.paidByKind,
+    required this.recharge,
+    required this.billPayment,
+    required this.paymentCount,
+  });
+
+  final int year;
+
+  /// 已发生的月份（未来月份不含在内）。
+  final List<MonthReport> months;
+
+  final double expense;
+  final Map<UtilityKind, double> expenseByKind;
+
+  /// 去年全年消耗。
+  final double previousExpense;
+
+  final double paid;
+  final Map<UtilityKind, double> paidByKind;
+  final double recharge;
+  final double billPayment;
+  final int paymentCount;
+
+  bool get isEmpty => months.isEmpty;
+}

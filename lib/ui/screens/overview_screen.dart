@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'balance_curve_screen.dart';
 import 'bill_screen.dart';
+import 'history_screen.dart';
 
 class OverviewScreen extends ConsumerWidget {
   const OverviewScreen({super.key});
@@ -124,6 +125,56 @@ class _Body extends ConsumerWidget {
             ),
             const SizedBox(height: 7),
           ],
+        SectionHeader(title: '记录', trailing: _hint('可修改、可删除')),
+        AppCard(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const HistoryScreen()),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 27,
+                height: 27,
+                decoration: BoxDecoration(
+                  color: AppColors.greenSoft,
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: const Icon(
+                  Icons.receipt_long_rounded,
+                  size: 15,
+                  color: AppColors.green2,
+                ),
+              ),
+              const SizedBox(width: 9),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '记录历史',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      '充值、缴费、账单、余额都能改',
+                      style: TextStyle(fontSize: 9, color: AppColors.sub),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: Color(0xFFC9C4BA),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
