@@ -106,7 +106,7 @@ async function relay(upstream) {
       : `坚果云返回 HTTP ${upstream.status}`;
     return errorResponse(upstream.status, message);
   }
-  return new Response(body, {
+  return new Response(body.byteLength === 0 ? null : body, {
     status: upstream.status,
     headers: {
       ...CORS_HEADERS,
