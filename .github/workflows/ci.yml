@@ -116,8 +116,8 @@ jobs:
       - name: 运行测试
         run: flutter test
 
-      - name: 构建 Web（本地 CanvasKit，不依赖 gstatic CDN）
-        run: flutter build web --release --no-web-resources-cdn --base-href "/${{ github.event.repository.name }}/"
+      - name: 构建 Web（大资源走 jsDelivr 镜像，入口页仍留在 Pages）
+        run: flutter build web --release --no-web-resources-cdn --base-href "https://cdn.jsdelivr.net/gh/${{ github.repository }}@web-dist/"
 
       # APK 不再随每次推送构建：优先用本次产物，否则复用 latest Release 里的那一份
       - name: 取出本次构建的 APK（若有）
@@ -156,9 +156,6 @@ jobs:
           rm -rf /tmp/webdist && mkdir -p /tmp/webdist
           cp -r build/web/. /tmp/webdist/
           cd /tmp/webdist
-          # 镜像里的资源根指向 jsDelivr，而 Pages 入口仍用原相对路径
-          CDN="https://cdn.jsdelivr.net/gh/${{ github.repository }}@web-dist/"
-          sed -i "s|href=\"/${{ github.event.repository.name }}/\"|href=\"${CDN}\"|" index.html
           grep -o "<base href=\"[^\"]*\"" index.html | head -1
           git init -q
           git checkout -q -b web-dist
