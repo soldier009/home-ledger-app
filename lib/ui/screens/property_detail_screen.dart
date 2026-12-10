@@ -414,7 +414,7 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
   }
 
   Future<void> _openEditProperty() async {
-    final data = ref.read(ledgerProvider).valueOrNull;
+    final data = ref.read(ledgerProvider).asData?.value;
     if (data == null) return;
     PropertyRow? property;
     for (final item in data.properties) {
