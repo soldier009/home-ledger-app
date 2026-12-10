@@ -6,6 +6,7 @@ import 'data/providers.dart';
 import 'data/seed.dart';
 import 'ui/screens/overview_screen.dart';
 import 'ui/screens/record_screen.dart';
+import 'ui/screens/report_screen.dart';
 import 'ui/theme.dart';
 import 'ui/widgets/common.dart';
 
@@ -51,11 +52,7 @@ class _MainShellState extends ConsumerState<MainShell> {
 
   static const _screens = [
     OverviewScreen(),
-    _PlaceholderScreen(
-      icon: Icons.bar_chart_rounded,
-      title: '报表',
-      subtitle: '消耗费用 / 实付统计两张报表，将在下一步接入。',
-    ),
+    ReportScreen(),
     _PlaceholderScreen(
       icon: Icons.apartment_rounded,
       title: '房产',

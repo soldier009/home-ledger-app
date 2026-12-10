@@ -72,7 +72,7 @@ class _Body extends ConsumerWidget {
       children: [
         _Header(today: today),
         const SizedBox(height: 10),
-        _PropertyChips(
+        PropertyChips(
           properties: data.properties.where((p) => !p.archived).toList(),
           selected: propertyId,
           onSelect: (value) =>
@@ -215,63 +215,6 @@ class _Header extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _PropertyChips extends StatelessWidget {
-  const _PropertyChips({
-    required this.properties,
-    required this.selected,
-    required this.onSelect,
-  });
-
-  final List<PropertyRow> properties;
-  final String? selected;
-  final ValueChanged<String?> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          _chip('全部', selected == null, () => onSelect(null)),
-          for (final property in properties) ...[
-            const SizedBox(width: 7),
-            _chip(
-              property.name,
-              selected == property.id,
-              () => onSelect(property.id),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _chip(String label, bool active, VoidCallback onTap) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: active ? AppColors.green : AppColors.card,
-          borderRadius: BorderRadius.circular(99),
-          border: Border.all(
-            color: active ? AppColors.green : AppColors.line,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 11.5,
-            color: active ? Colors.white : const Color(0xFF5F5C57),
-            fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-          ),
-        ),
       ),
     );
   }

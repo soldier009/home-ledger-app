@@ -286,6 +286,88 @@ class LedgerCalc {
     return result;
   }
 
+  /// 单月报表：消耗费用按账期归属，实付按付款发生日归属。
+  static MonthReport monthReport(
+    LedgerData data,
+    String? propertyId,
+    DateTime month,
+    DateTime today,
+  ) {
+    final start = DateTime(month.year, month.month, 1);
+    final end = DateTime(month.year, month.month + 1, 1);
+
+    final byKind = expenseByKind(data, propertyId, start, end, today);
+    final previous = expenseByKind(
+      data,
+      propertyId,
+      DateTime(month.year, month.month - 1, 1),
+      start,
+      today,
+    );
+
+    final accountsById = {for (final a in data.accounts) a.id: a};
+    final paidByKind = {for (final kind in UtilityKind.values) kind: 0.0};
+    var recharge = 0.0;
+    var billPayment = 0.0;
+    var paymentCount = 0;
+
+    for (final payment in data.payments) {
+      final account = accountsById[payment.accountId];
+      if (account == null) continue;
+      if (propertyId != null && account.propertyId != propertyId) continue;
+      if (payment.type != 'recharge' && payment.type != 'bill_payment') {
+        continue;
+      }
+
+      final day = dateOnly(payment.date);
+      if (day.isBefore(start) || !day.isBefore(end)) continue;
+
+      final kind = utilityKindFromId(account.kind);
+      paidByKind[kind] = paidByKind[kind]! + payment.amount;
+      if (payment.type == 'recharge') {
+        recharge += payment.amount;
+      } else {
+        billPayment += payment.amount;
+      }
+      paymentCount++;
+    }
+
+    return MonthReport(
+      month: start,
+      expense: byKind.values.fold(0.0, (sum, value) => sum + value),
+      expenseByKind: byKind,
+      previousExpense: previous.values.fold(0.0, (sum, value) => sum + value),
+      paid: recharge + billPayment,
+      paidByKind: paidByKind,
+      recharge: recharge,
+      billPayment: billPayment,
+      paymentCount: paymentCount,
+    );
+  }
+
+  /// 以 [month] 为最新一个月，往前取 [count] 个月的消耗费用。
+  static List<MonthExpensePoint> expenseSeries(
+    LedgerData data,
+    String? propertyId,
+    DateTime month, {
+    int count = 6,
+    required DateTime today,
+  }) {
+    final points = <MonthExpensePoint>[];
+    for (var offset = count - 1; offset >= 0; offset--) {
+      final start = DateTime(month.year, month.month - offset, 1);
+      final end = DateTime(month.year, month.month - offset + 1, 1);
+      final byKind = expenseByKind(data, propertyId, start, end, today);
+      points.add(
+        MonthExpensePoint(
+          month: start,
+          total: byKind.values.fold(0.0, (sum, value) => sum + value),
+        ),
+      );
+    }
+    return points;
+  }
+
   static MonthlySummary monthlySummary(
     LedgerData data,
     String? propertyId,

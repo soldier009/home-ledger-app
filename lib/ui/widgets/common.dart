@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/database.dart';
 import '../../domain/models.dart';
 import '../theme.dart';
 
@@ -127,8 +128,130 @@ class StatusTag extends StatelessWidget {
   }
 }
 
-class UtilityDot extends StatelessWidget {
-  const UtilityDot({super.key, required this.kind, this.size = 8});
+class PropertyChips extends StatelessWidget {
+  const PropertyChips({
+    super.key,
+    required this.properties,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<PropertyRow> properties;
+  final String? selected;
+  final ValueChanged<String?> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          _chip('全部', selected == null, () => onSelect(null)),
+          for (final property in properties) ...[
+            const SizedBox(width: 7),
+            _chip(
+              property.name,
+              selected == property.id,
+              () => onSelect(property.id),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(String label, bool active, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: active ? AppColors.green : AppColors.card,
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(
+            color: active ? AppColors.green : AppColors.line,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            color: active ? Colors.white : const Color(0xFF5F5C57),
+            fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 两个选项的分段控件，用于同一页面切换视图。
+class SegmentedTabs extends StatelessWidget {
+  const SegmentedTabs({
+    super.key,
+    required this.labels,
+    required this.index,
+    required this.onChanged,
+  });
+
+  final List<String> labels;
+  final int index;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEFEDE8),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < labels.length; i++)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 140),
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  decoration: BoxDecoration(
+                    color: index == i ? AppColors.card : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                    boxShadow: index == i
+                        ? [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.06),
+                              blurRadius: 3,
+                              offset: const Offset(0, 1),
+                            ),
+                          ]
+                        : null,
+                  ),
+                  child: Text(
+                    labels[i],
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: index == i
+                          ? AppColors.green
+                          : const Color(0xFF6D6A64),
+                      fontWeight:
+                          index == i ? FontWeight.w600 : FontWeight.w400,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class UtilityDot extends StatelessWidget {  const UtilityDot({super.key, required this.kind, this.size = 8});
 
   final UtilityKind kind;
   final double size;

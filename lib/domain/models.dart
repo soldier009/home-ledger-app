@@ -153,3 +153,45 @@ class BillInfo {
 
   bool get canPay => remaining > 0.5;
 }
+
+/// 单月报表：消耗费用（权责发生制）与实付（现金流）。
+class MonthReport {
+  const MonthReport({
+    required this.month,
+    required this.expense,
+    required this.expenseByKind,
+    required this.previousExpense,
+    required this.paid,
+    required this.paidByKind,
+    required this.recharge,
+    required this.billPayment,
+    required this.paymentCount,
+  });
+
+  final DateTime month;
+
+  /// 归属本月的消耗费用。
+  final double expense;
+  final Map<UtilityKind, double> expenseByKind;
+
+  /// 上月消耗，用于对比。
+  final double previousExpense;
+
+  /// 本月实付 = 充值 + 账单缴费。
+  final double paid;
+  final Map<UtilityKind, double> paidByKind;
+  final double recharge;
+  final double billPayment;
+  final int paymentCount;
+
+  /// 每日消耗，按本月已过天数（整月则按整月天数）折算。
+  double dailyAverage(int days) => days <= 0 ? 0 : expense / days;
+}
+
+/// 月度趋势中的一个点。
+class MonthExpensePoint {
+  const MonthExpensePoint({required this.month, required this.total});
+
+  final DateTime month;
+  final double total;
+}

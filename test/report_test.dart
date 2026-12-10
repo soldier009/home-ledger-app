@@ -1,0 +1,81 @@
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:home_ledger_app/data/database.dart';
+import 'package:home_ledger_app/data/providers.dart';
+import 'package:home_ledger_app/data/seed.dart';
+import 'package:home_ledger_app/domain/calc.dart';
+import 'package:home_ledger_app/domain/models.dart';
+import 'package:home_ledger_app/ui/screens/report_screen.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  test('monthReport 区分消耗费用与实付', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedIfEmpty(db);
+
+    final data = await db.loadAll();
+    final now = DateTime.now();
+    final thisMonth = DateTime(now.year, now.month, 1);
+    final lastMonth = DateTime(now.year, now.month - 1, 1);
+
+    final current = LedgerCalc.monthReport(data, 'p1', thisMonth, now);
+    expect(current.expense, greaterThan(0));
+    // 样例数据本月只有快照，没有付款
+    expect(current.paid, 0);
+    expect(current.paymentCount, 0);
+
+    final previous = LedgerCalc.monthReport(data, 'p1', lastMonth, now);
+    // 上月缴过物业费，实付应按付款日期落在上月
+    expect(previous.billPayment, greaterThanOrEqualTo(1380));
+    expect(previous.paid, previous.recharge + previous.billPayment);
+    // 物业费按账期摊到上月，消耗里有物业费
+    expect(previous.expenseByKind[UtilityKind.property], greaterThan(0));
+
+    await db.close();
+  });
+
+  test('expenseSeries 返回连续 6 个月且末点为指定月', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedIfEmpty(db);
+
+    final data = await db.loadAll();
+    final now = DateTime.now();
+    final month = DateTime(now.year, now.month, 1);
+    final series = LedgerCalc.expenseSeries(data, null, month, today: now);
+
+    expect(series.length, 6);
+    expect(series.last.month, month);
+    expect(series.first.month, DateTime(now.year, now.month - 5, 1));
+
+    await db.close();
+  });
+
+  testWidgets('报表页在常见手机尺寸下不溢出', (tester) async {
+    for (final width in [360.0, 390.0, 430.0]) {
+      tester.view.physicalSize = Size(width * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      await seedIfEmpty(db);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [databaseProvider.overrideWithValue(db)],
+          child: const MaterialApp(home: ReportScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('消耗费用'), findsWidgets);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('实付统计').first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await db.close();
+    }
+    tester.view.reset();
+  });
+}

@@ -14,3 +14,7 @@ String monthDayCn(DateTime date) => '${date.month}月${date.day}日';
 
 String weekdayCn(DateTime date) =>
     const ['周一', '周二', '周三', '周四', '周五', '周六', '周日'][date.weekday - 1];
+
+String monthLabelCn(DateTime date) => '${date.year}年${date.month}月';
+
+String monthShortCn(DateTime date) => '${date.month}月';
