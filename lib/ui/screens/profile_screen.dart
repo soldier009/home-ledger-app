@@ -573,10 +573,12 @@ class _CloudBackupSectionState extends ConsumerState<_CloudBackupSection> {
             children: [
               _tile(
                 icon: Icons.cloud_outlined,
-                title: configured ? '修改 WebDAV 配置' : '配置 WebDAV',
+                title: configured
+                    ? (kIsWeb ? '修改网页同步配置' : '修改 WebDAV 配置')
+                    : (kIsWeb ? '配置网页同步' : '配置 WebDAV'),
                 subtitle: configured
                     ? '${config!.host} · ${config.folder}'
-                    : '还没有配置网盘',
+                    : (kIsWeb ? '填写 Worker 地址和访问令牌' : '还没有配置网盘'),
                 onTap: _editConfig,
               ),
               _tile(
@@ -598,8 +600,8 @@ class _CloudBackupSectionState extends ConsumerState<_CloudBackupSection> {
         const SizedBox(height: 6),
         Text(
           kIsWeb
-              ? '网页版受浏览器限制，无法直连网盘；请在手机 App 里同步。'
-              : '坚果云示例：服务器 https://dav.jianguoyun.com/dav/ ，密码填网页端生成的「应用密码」。',
+              ? '网页版通过你自己的 Cloudflare Worker 中转；备份内容仍会加密，Worker 只看到密文。'
+              : '坚果云示例：服务器 https://dav.jianguoyun.com/dav/ ，密码填坚果云 App「设置 → 第三方应用管理」生成的应用密码。',
           style: const TextStyle(
             fontSize: 9,
             color: Color(0xFFA19D96),
@@ -806,6 +808,10 @@ class _SyncConfigSheetState extends State<_SyncConfigSheet> {
       TextEditingController(text: widget.initial.folder);
   late final TextEditingController _secret =
       TextEditingController(text: widget.initial.secret);
+  late final TextEditingController _proxyUrl =
+      TextEditingController(text: widget.initial.proxyUrl);
+  late final TextEditingController _proxyToken =
+      TextEditingController(text: widget.initial.proxyToken);
 
   @override
   void dispose() {
@@ -814,6 +820,8 @@ class _SyncConfigSheetState extends State<_SyncConfigSheet> {
     _password.dispose();
     _folder.dispose();
     _secret.dispose();
+    _proxyUrl.dispose();
+    _proxyToken.dispose();
     super.dispose();
   }
 
@@ -838,19 +846,30 @@ class _SyncConfigSheetState extends State<_SyncConfigSheet> {
               ),
             ),
             const SizedBox(height: 12),
-            const Text(
-              'WebDAV 配置',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            Text(
+              kIsWeb ? '网页同步配置' : 'WebDAV 配置',
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 4),
-            const Text(
-              '备份会加密后存进你自己的网盘，服务器只保存这一个文件。',
-              style: TextStyle(fontSize: 9.5, color: AppColors.sub, height: 1.55),
+            Text(
+              kIsWeb
+                  ? 'Worker 地址和同步访问令牌来自你的 Cloudflare 配置，坚果云密码保存在 Worker 中。'
+                  : '备份会加密后存进你自己的网盘，服务器只保存这一个文件。',
+              style: const TextStyle(
+                fontSize: 9.5,
+                color: AppColors.sub,
+                height: 1.55,
+              ),
             ),
             const SizedBox(height: 12),
-            _field('服务器地址', _server, 'https://dav.jianguoyun.com/dav/'),
-            _field('账号', _username, '登录邮箱'),
-            _field('应用密码', _password, '网盘生成的第三方应用密码', obscure: true),
+            if (kIsWeb) ...[
+              _field('Worker 地址', _proxyUrl, 'https://xxx.workers.dev'),
+              _field('同步访问令牌', _proxyToken, 'Worker 的 SYNC_TOKEN', obscure: true),
+            ] else ...[
+              _field('服务器地址', _server, 'https://dav.jianguoyun.com/dav/'),
+              _field('账号', _username, '登录邮箱'),
+              _field('应用密码', _password, '网盘生成的第三方应用密码', obscure: true),
+            ],
             _field('备份目录', _folder, '家账'),
             _field('加密口令', _secret, '建议填写，留空则明文上传', obscure: true),
             const Text(
@@ -939,6 +958,8 @@ class _SyncConfigSheetState extends State<_SyncConfigSheet> {
         password: _password.text,
         folder: _folder.text,
         secret: _secret.text,
+        proxyUrl: _proxyUrl.text,
+        proxyToken: _proxyToken.text,
       ),
     );
   }

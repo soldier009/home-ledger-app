@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -27,6 +28,8 @@ class SyncConfig {
     required this.password,
     required this.folder,
     required this.secret,
+    this.proxyUrl = '',
+    this.proxyToken = '',
   });
 
   const SyncConfig.empty()
@@ -34,7 +37,9 @@ class SyncConfig {
         username = '',
         password = '',
         folder = '家账',
-        secret = '';
+        secret = '',
+        proxyUrl = '',
+        proxyToken = '';
 
   final String server;
   final String username;
@@ -44,14 +49,20 @@ class SyncConfig {
   /// 备份口令；留空则明文上传（界面会提示不安全）。
   final String secret;
 
-  bool get isConfigured =>
-      server.trim().isNotEmpty &&
-      username.trim().isNotEmpty &&
-      password.isNotEmpty;
+  /// 网页版经 Cloudflare Worker 中转，App 仍使用上面的 WebDAV 配置。
+  final String proxyUrl;
+  final String proxyToken;
+
+  bool get isConfigured => kIsWeb
+      ? proxyUrl.trim().isNotEmpty && proxyToken.isNotEmpty
+      : server.trim().isNotEmpty &&
+          username.trim().isNotEmpty &&
+          password.isNotEmpty;
 
   String get host {
-    final uri = Uri.tryParse(server.trim());
-    return uri?.host.isNotEmpty == true ? uri!.host : server.trim();
+    final raw = kIsWeb && proxyUrl.trim().isNotEmpty ? proxyUrl : server;
+    final uri = Uri.tryParse(raw.trim());
+    return uri?.host.isNotEmpty == true ? uri!.host : raw.trim();
   }
 }
 
@@ -61,6 +72,8 @@ class SyncConfigStore {
   static const _passwordKey = 'sync.password';
   static const _folderKey = 'sync.folder';
   static const _secretKey = 'sync.secret';
+  static const _proxyUrlKey = 'sync.proxy_url';
+  static const _proxyTokenKey = 'sync.proxy_token';
   static const _lastAtKey = 'sync.last_at';
 
   Future<SyncConfig> load() async {
@@ -71,6 +84,8 @@ class SyncConfigStore {
       password: prefs.getString(_passwordKey) ?? '',
       folder: prefs.getString(_folderKey) ?? '家账',
       secret: prefs.getString(_secretKey) ?? '',
+      proxyUrl: prefs.getString(_proxyUrlKey) ?? '',
+      proxyToken: prefs.getString(_proxyTokenKey) ?? '',
     );
   }
 
@@ -84,6 +99,8 @@ class SyncConfigStore {
       config.folder.trim().isEmpty ? '家账' : config.folder.trim(),
     );
     await prefs.setString(_secretKey, config.secret);
+    await prefs.setString(_proxyUrlKey, config.proxyUrl.trim());
+    await prefs.setString(_proxyTokenKey, config.proxyToken);
   }
 
   Future<DateTime?> lastSyncAt() async {
@@ -194,12 +211,27 @@ class WebDavClient {
   final SyncConfig config;
   final http.Client _client;
 
-  Map<String, String> get _auth => {
-        'authorization':
-            'Basic ${base64Encode(utf8.encode('${config.username}:${config.password}'))}',
-      };
+  bool get _useProxy => kIsWeb;
+
+  Map<String, String> get _auth => _useProxy
+      ? {'authorization': 'Bearer ${config.proxyToken}'}
+      : {
+          'authorization':
+              'Basic ${base64Encode(utf8.encode('${config.username}:${config.password}'))}',
+        };
+
+  Uri get _proxyUri {
+    final uri = Uri.tryParse(config.proxyUrl.trim());
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
+      throw SyncException('Worker 地址不正确，请填写完整的 https:// 地址');
+    }
+    final query = Map<String, String>.from(uri.queryParameters)
+      ..['folder'] = config.folder.trim().isEmpty ? '家账' : config.folder.trim();
+    return uri.replace(queryParameters: query);
+  }
 
   Uri get _folderUri {
+    if (_useProxy) return _proxyUri;
     final buffer = StringBuffer(config.server.trim());
     if (!buffer.toString().endsWith('/')) buffer.write('/');
     for (final part in config.folder.trim().split('/')) {
@@ -212,6 +244,7 @@ class WebDavClient {
   }
 
   Uri get _fileUri {
+    if (_useProxy) return _proxyUri;
     final folder = _folderUri.toString();
     return Uri.parse(
       '${folder.endsWith('/') ? folder : '$folder/'}'
@@ -221,29 +254,41 @@ class WebDavClient {
 
   /// 云端没有文件时返回 null。
   Future<String?> download() async {
-    final response = await _client.get(_fileUri, headers: _auth);
-    if (response.statusCode == 404) return null;
-    _check(response, '下载');
-    return utf8.decode(response.bodyBytes);
+    try {
+      final response = await _client.get(_fileUri, headers: _auth);
+      if (response.statusCode == 404) return null;
+      _check(response, '下载');
+      return utf8.decode(response.bodyBytes);
+    } on http.ClientException {
+      throw SyncException(_connectionMessage);
+    }
   }
 
   Future<void> upload(String content) async {
-    var response = await _client.put(
-      _fileUri,
-      headers: {..._auth, 'content-type': 'application/octet-stream'},
-      body: utf8.encode(content),
-    );
-    if (response.statusCode == 409) {
-      // 目录不存在：建一层目录后重试一次。
-      await _createFolder();
-      response = await _client.put(
+    try {
+      var response = await _client.put(
         _fileUri,
         headers: {..._auth, 'content-type': 'application/octet-stream'},
         body: utf8.encode(content),
       );
+      if (response.statusCode == 409 && !_useProxy) {
+        // 目录不存在：建一层目录后重试一次；Worker 会自行处理目录。
+        await _createFolder();
+        response = await _client.put(
+          _fileUri,
+          headers: {..._auth, 'content-type': 'application/octet-stream'},
+          body: utf8.encode(content),
+        );
+      }
+      _check(response, '上传');
+    } on http.ClientException {
+      throw SyncException(_connectionMessage);
     }
-    _check(response, '上传');
   }
+
+  String get _connectionMessage => _useProxy
+      ? '无法连接 Cloudflare Worker，请检查地址和网络'
+      : '无法连接网盘，请检查服务器地址和网络';
 
   Future<void> _createFolder() async {
     final request = http.Request('MKCOL', _folderUri)
@@ -253,12 +298,30 @@ class WebDavClient {
   }
 
   void _check(http.Response response, String action) {
+    if (response.statusCode >= 300) {
+      final detail = _responseMessage(response);
+      if (detail != null) throw SyncException('$action失败：$detail');
+    }
     if (response.statusCode == 401 || response.statusCode == 403) {
-      throw SyncException('$action失败：账号或应用密码不正确');
+      throw SyncException(
+        _useProxy ? '$action失败：同步访问令牌不正确' : '$action失败：账号或应用密码不正确',
+      );
     }
     if (response.statusCode >= 300) {
       throw SyncException('$action失败：HTTP ${response.statusCode}');
     }
+  }
+
+  String? _responseMessage(http.Response response) {
+    try {
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is Map && decoded['error'] is String) {
+        return decoded['error'] as String;
+      }
+    } on FormatException {
+      return null;
+    }
+    return null;
   }
 }
 
@@ -347,7 +410,11 @@ class SyncService {
 
   void _ensureConfigured(SyncConfig config) {
     if (!config.isConfigured) {
-      throw SyncException('请先填写 WebDAV 服务器、账号和应用密码');
+      throw SyncException(
+        kIsWeb
+            ? '请先填写 Cloudflare Worker 地址和同步访问令牌'
+            : '请先填写 WebDAV 服务器、账号和应用密码',
+      );
     }
   }
 

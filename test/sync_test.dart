@@ -5,11 +5,33 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:home_ledger_app/data/database.dart';
 import 'package:home_ledger_app/data/seed.dart';
 import 'package:home_ledger_app/data/sync.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Map<String, dynamic> _wire(Map<String, dynamic> payload) =>
     jsonDecode(jsonEncode(payload)) as Map<String, dynamic>;
 
 void main() {
+  test('网页中转配置可保存并重新读取', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = SyncConfigStore();
+    await store.save(
+      const SyncConfig(
+        server: '',
+        username: '',
+        password: '',
+        folder: '家账',
+        secret: 'secret',
+        proxyUrl: 'https://home-ledger.example.workers.dev',
+        proxyToken: 'access-token',
+      ),
+    );
+
+    final restored = await store.load();
+    expect(restored.proxyUrl, 'https://home-ledger.example.workers.dev');
+    expect(restored.proxyToken, 'access-token');
+    expect(restored.secret, 'secret');
+  });
+
   test('加密往返：同一口令可解密，错误口令失败', () async {
     const plain = '{"format":"home-ledger-sync"}';
     final encrypted = await BackupCrypto.encrypt(plain, 'pass-123');
