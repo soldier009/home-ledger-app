@@ -155,6 +155,8 @@ class _BillScreenState extends ConsumerState<BillScreen> {
             children: [
               _segmented(),
               const SizedBox(height: 10),
+              _propertyCard(properties, property),
+              const SizedBox(height: 10),
               Text(
                 _tab == 0
                     ? '物业费、暖气费这类按周期出账的账户，先记一张账单，再缴费。'
@@ -167,7 +169,7 @@ class _BillScreenState extends ConsumerState<BillScreen> {
               ),
               const SizedBox(height: 12),
               if (_tab == 0)
-                ..._billForm(data, properties, property)
+                ..._billForm(data, property)
               else
                 ..._payForm(bills, unpaidTotal),
             ],
@@ -260,7 +262,6 @@ class _BillScreenState extends ConsumerState<BillScreen> {
 
   List<Widget> _billForm(
     LedgerData data,
-    List<PropertyRow> properties,
     PropertyRow property,
   ) {
     final accounts = data.accounts
@@ -271,15 +272,7 @@ class _BillScreenState extends ConsumerState<BillScreen> {
       ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
 
     if (accounts.isEmpty) {
-      return [
-        AppCard(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
-          child: Text(
-            '${property.name}还没有出账类账户（物业费/暖气费）。',
-            style: const TextStyle(fontSize: 11, color: AppColors.sub),
-          ),
-        ),
-      ];
+      return [_emptyAccounts(property)];
     }
 
     AccountRow account = accounts.first;
@@ -300,8 +293,6 @@ class _BillScreenState extends ConsumerState<BillScreen> {
         padding: EdgeInsets.zero,
         child: Column(
           children: [
-            _formRow('房产', _propertyDropdown(properties, property)),
-            const Divider(height: 1, color: AppColors.lineSoft),
             _formRow('账户', _accountDropdown(accounts, account)),
             const Divider(height: 1, color: AppColors.lineSoft),
             _formRow('账单名称', _textField(_titleController, '如：物业费 · 12月')),
@@ -360,8 +351,95 @@ class _BillScreenState extends ConsumerState<BillScreen> {
     ];
   }
 
-  void _syncAutoTitle(AccountRow account) {
-    final kind = utilityKindFromId(account.kind);
+  /// 房产选择常驻在表单之外，避免空账户时整个表单被替换、无法切换房产。
+  Widget _propertyCard(List<PropertyRow> properties, PropertyRow property) {
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: _formRow('房产', _propertyDropdown(properties, property)),
+    );
+  }
+
+  Widget _emptyAccounts(PropertyRow property) {
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${property.name}还没有物业费/暖气费账户',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: AppColors.ink,
+            ),
+          ),
+          const SizedBox(height: 5),
+          const Text(
+            '出账类账户用于「先记账单、再缴费」。新建一个就能继续记账单。',
+            style: TextStyle(fontSize: 9.5, color: AppColors.sub, height: 1.55),
+          ),
+          const SizedBox(height: 11),
+          Row(
+            children: [
+              Expanded(
+                child: _createAccountButton(property, UtilityKind.property),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _createAccountButton(property, UtilityKind.heat),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _createAccountButton(PropertyRow property, UtilityKind kind) {
+    return SizedBox(
+      height: 40,
+      child: OutlinedButton(
+        onPressed: _saving ? null : () => _createAccount(property, kind),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.green,
+          side: const BorderSide(color: AppColors.line),
+          padding: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        child: Text(
+          '新建${kind.feeLabel}账户',
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _createAccount(PropertyRow property, UtilityKind kind) async {
+    setState(() => _saving = true);
+    try {
+      final id = await ref.read(databaseProvider).addAccount(
+            propertyId: property.id,
+            kind: kind.name,
+            name: kind.feeLabel,
+            sortOrder: kind == UtilityKind.property ? 4 : 5,
+          );
+      ref.invalidate(ledgerProvider);
+      if (!mounted) return;
+      setState(() {
+        _accountId = id;
+        _saving = false;
+      });
+      _toast('已为${property.name}新建${kind.feeLabel}账户');
+    } catch (error) {
+      if (!mounted) return;
+      _toast('新建账户失败：$error');
+      setState(() => _saving = false);
+    }
+  }
+
+  void _syncAutoTitle(AccountRow account) {    final kind = utilityKindFromId(account.kind);
     final suggestion =
         '${kind.feeLabel} · ${_periodStart.year}年${_periodStart.month}月';
     final current = _titleController.text.trim();

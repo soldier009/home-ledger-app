@@ -239,6 +239,30 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  /// 新建账户（房产页尚未开发时，账单页用它补建出账类账户）。
+  Future<String> addAccount({
+    required String propertyId,
+    required String kind,
+    required String name,
+    String settlementMode = 'billed',
+    double? lowBalanceThreshold,
+    int sortOrder = 0,
+  }) async {
+    final id = 'a${DateTime.now().microsecondsSinceEpoch}';
+    await into(accounts).insert(
+      AccountsCompanion.insert(
+        id: id,
+        propertyId: propertyId,
+        kind: kind,
+        name: name,
+        settlementMode: settlementMode,
+        lowBalanceThreshold: Value(lowBalanceThreshold),
+        sortOrder: Value(sortOrder),
+      ),
+    );
+    return id;
+  }
+
   Future<int> addBill({
     required String accountId,
     required String title,
