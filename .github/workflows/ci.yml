@@ -4,6 +4,11 @@ on:
   push:
     branches: [main, master]
   workflow_dispatch:
+    inputs:
+      build_apk:
+        description: '是否同时构建 APK'
+        type: boolean
+        default: false
 
 # 同一分支的旧运行自动取消，避免排队浪费
 concurrency:
@@ -11,19 +16,20 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write   # 创建/更新 Release 上传 APK
+  contents: write   # 更新 latest Release 里的 APK
   pages: write      # 部署 GitHub Pages
   id-token: write   # Pages 部署鉴权
 
 jobs:
   # ============================================================
   # 1) Android：构建可安装的 release APK
-  #    - 每次推送到 main 都会更新一个持续存在的 "latest" Release，
-  #      可在仓库 Releases 页面直接下载安装到手机。
-  #    - 同时上传一份到 Actions Artifacts 作为备份。
+  #    - 默认不构建，只在你需要装到手机上时才生成：
+  #      手动触发 workflow 并勾选 build_apk，或由我调用 API 触发。
+  #    - 生成的 APK 会更新持续存在的 "latest" Release。
   # ============================================================
   build-android:
     name: 构建 Android APK
+    if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
     runs-on: ubuntu-latest
     steps:
       - name: 检出代码
@@ -72,7 +78,7 @@ jobs:
           tag_name: latest
           name: 最新构建 (latest)
           body: |
-            每次推送到 main 分支都会自动更新这里的 APK。
+            按需构建：每次手动触发时更新这里的 APK。
             下载 `home-ledger-*.apk` 到手机，允许「安装未知来源应用」后即可安装。
             当前版本：${{ steps.version.outputs.version }}
           prerelease: true
@@ -81,13 +87,12 @@ jobs:
             build/app/outputs/flutter-apk/app-release.apk
 
   # ============================================================
-  # 2) Web：构建并部署到 GitHub Pages（供 iOS 等设备浏览器在线使用）
+  # 2) Web：每次推送都构建并部署到 GitHub Pages（供浏览器直接查看）
   #    部署地址：https://<用户名>.github.io/<仓库名>/
-  #    需在仓库 Settings → Pages → Source 选择 "GitHub Actions"。
+  #    静态检查和测试也在这里跑，保证 Web 上的代码已验证。
   # ============================================================
   build-web:
     name: 构建 Web 并部署到 Pages
-    needs: build-android
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -105,25 +110,43 @@ jobs:
       - name: 获取依赖
         run: flutter pub get
 
+      - name: 静态检查
+        run: flutter analyze
+
+      - name: 运行测试
+        run: flutter test
+
       - name: 构建 Web（本地自带 CanvasKit，不依赖 gstatic CDN）
         run: flutter build web --release --no-web-resources-cdn --base-href "/${{ github.event.repository.name }}/"
 
-      # 把 APK 一并挂到 Pages，提供在国内更容易打开的下载地址
-      - name: 下载 APK 产物
+      # APK 不再随每次推送构建：优先用本次产物，否则复用 latest Release 里的那一份
+      - name: 取出本次构建的 APK（若有）
+        id: apk-artifact
         continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: home-ledger-apk
           path: _apk
 
+      - name: 复用上次发布过的 APK
+        if: steps.apk-artifact.outcome != 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p _apk
+          gh release download latest --pattern "*.apk" --dir _apk --clobber \
+            --repo "${{ github.repository }}"
+
       - name: 把 APK 放进 Web 产物
         run: |
-          if [ -f _apk/app-release.apk ]; then
+          APK=$(ls _apk/*.apk 2>/dev/null | head -n 1)
+          if [ -n "$APK" ]; then
             mkdir -p build/web/apk
-            cp _apk/app-release.apk build/web/apk/home-ledger.apk
-            echo "APK 已挂载到 /apk/home-ledger.apk"
+            cp "$APK" build/web/apk/home-ledger.apk
+            echo "APK 已挂载到 /apk/home-ledger.apk（来源：$APK）"
           else
-            echo "未取到 APK，跳过"
+            echo "没有可用 APK，跳过挂载"
           fi
 
       - name: 上传 Pages 产物
