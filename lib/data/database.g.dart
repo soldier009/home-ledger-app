@@ -65,6 +65,18 @@ class $PropertiesTable extends Properties
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    clientDefault: nowMillis,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -72,6 +84,7 @@ class $PropertiesTable extends Properties
     address,
     roleLabel,
     archived,
+    updatedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -116,6 +129,12 @@ class $PropertiesTable extends Properties
         archived.isAcceptableOrUnknown(data['archived']!, _archivedMeta),
       );
     }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -145,6 +164,10 @@ class $PropertiesTable extends Properties
         DriftSqlType.bool,
         data['${effectivePrefix}archived'],
       )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      ),
     );
   }
 
@@ -160,12 +183,14 @@ class PropertyRow extends DataClass implements Insertable<PropertyRow> {
   final String? address;
   final String roleLabel;
   final bool archived;
+  final int? updatedAt;
   const PropertyRow({
     required this.id,
     required this.name,
     this.address,
     required this.roleLabel,
     required this.archived,
+    this.updatedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -177,6 +202,9 @@ class PropertyRow extends DataClass implements Insertable<PropertyRow> {
     }
     map['role_label'] = Variable<String>(roleLabel);
     map['archived'] = Variable<bool>(archived);
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<int>(updatedAt);
+    }
     return map;
   }
 
@@ -189,6 +217,9 @@ class PropertyRow extends DataClass implements Insertable<PropertyRow> {
           : Value(address),
       roleLabel: Value(roleLabel),
       archived: Value(archived),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
     );
   }
 
@@ -203,6 +234,7 @@ class PropertyRow extends DataClass implements Insertable<PropertyRow> {
       address: serializer.fromJson<String?>(json['address']),
       roleLabel: serializer.fromJson<String>(json['roleLabel']),
       archived: serializer.fromJson<bool>(json['archived']),
+      updatedAt: serializer.fromJson<int?>(json['updatedAt']),
     );
   }
   @override
@@ -214,6 +246,7 @@ class PropertyRow extends DataClass implements Insertable<PropertyRow> {
       'address': serializer.toJson<String?>(address),
       'roleLabel': serializer.toJson<String>(roleLabel),
       'archived': serializer.toJson<bool>(archived),
+      'updatedAt': serializer.toJson<int?>(updatedAt),
     };
   }
 
@@ -223,12 +256,14 @@ class PropertyRow extends DataClass implements Insertable<PropertyRow> {
     Value<String?> address = const Value.absent(),
     String? roleLabel,
     bool? archived,
+    Value<int?> updatedAt = const Value.absent(),
   }) => PropertyRow(
     id: id ?? this.id,
     name: name ?? this.name,
     address: address.present ? address.value : this.address,
     roleLabel: roleLabel ?? this.roleLabel,
     archived: archived ?? this.archived,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
   );
   PropertyRow copyWithCompanion(PropertiesCompanion data) {
     return PropertyRow(
@@ -237,6 +272,7 @@ class PropertyRow extends DataClass implements Insertable<PropertyRow> {
       address: data.address.present ? data.address.value : this.address,
       roleLabel: data.roleLabel.present ? data.roleLabel.value : this.roleLabel,
       archived: data.archived.present ? data.archived.value : this.archived,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
 
@@ -247,13 +283,15 @@ class PropertyRow extends DataClass implements Insertable<PropertyRow> {
           ..write('name: $name, ')
           ..write('address: $address, ')
           ..write('roleLabel: $roleLabel, ')
-          ..write('archived: $archived')
+          ..write('archived: $archived, ')
+          ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, address, roleLabel, archived);
+  int get hashCode =>
+      Object.hash(id, name, address, roleLabel, archived, updatedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -262,7 +300,8 @@ class PropertyRow extends DataClass implements Insertable<PropertyRow> {
           other.name == this.name &&
           other.address == this.address &&
           other.roleLabel == this.roleLabel &&
-          other.archived == this.archived);
+          other.archived == this.archived &&
+          other.updatedAt == this.updatedAt);
 }
 
 class PropertiesCompanion extends UpdateCompanion<PropertyRow> {
@@ -271,6 +310,7 @@ class PropertiesCompanion extends UpdateCompanion<PropertyRow> {
   final Value<String?> address;
   final Value<String> roleLabel;
   final Value<bool> archived;
+  final Value<int?> updatedAt;
   final Value<int> rowid;
   const PropertiesCompanion({
     this.id = const Value.absent(),
@@ -278,6 +318,7 @@ class PropertiesCompanion extends UpdateCompanion<PropertyRow> {
     this.address = const Value.absent(),
     this.roleLabel = const Value.absent(),
     this.archived = const Value.absent(),
+    this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PropertiesCompanion.insert({
@@ -286,6 +327,7 @@ class PropertiesCompanion extends UpdateCompanion<PropertyRow> {
     this.address = const Value.absent(),
     this.roleLabel = const Value.absent(),
     this.archived = const Value.absent(),
+    this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name);
@@ -295,6 +337,7 @@ class PropertiesCompanion extends UpdateCompanion<PropertyRow> {
     Expression<String>? address,
     Expression<String>? roleLabel,
     Expression<bool>? archived,
+    Expression<int>? updatedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -303,6 +346,7 @@ class PropertiesCompanion extends UpdateCompanion<PropertyRow> {
       if (address != null) 'address': address,
       if (roleLabel != null) 'role_label': roleLabel,
       if (archived != null) 'archived': archived,
+      if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -313,6 +357,7 @@ class PropertiesCompanion extends UpdateCompanion<PropertyRow> {
     Value<String?>? address,
     Value<String>? roleLabel,
     Value<bool>? archived,
+    Value<int?>? updatedAt,
     Value<int>? rowid,
   }) {
     return PropertiesCompanion(
@@ -321,6 +366,7 @@ class PropertiesCompanion extends UpdateCompanion<PropertyRow> {
       address: address ?? this.address,
       roleLabel: roleLabel ?? this.roleLabel,
       archived: archived ?? this.archived,
+      updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -343,6 +389,9 @@ class PropertiesCompanion extends UpdateCompanion<PropertyRow> {
     if (archived.present) {
       map['archived'] = Variable<bool>(archived.value);
     }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -357,6 +406,7 @@ class PropertiesCompanion extends UpdateCompanion<PropertyRow> {
           ..write('address: $address, ')
           ..write('roleLabel: $roleLabel, ')
           ..write('archived: $archived, ')
+          ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -477,6 +527,18 @@ class $AccountsTable extends Accounts
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    clientDefault: nowMillis,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -489,6 +551,7 @@ class $AccountsTable extends Accounts
     meterNo,
     parentAccountId,
     sortOrder,
+    updatedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -578,6 +641,12 @@ class $AccountsTable extends Accounts
         sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
       );
     }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -627,6 +696,10 @@ class $AccountsTable extends Accounts
         DriftSqlType.int,
         data['${effectivePrefix}sort_order'],
       )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      ),
     );
   }
 
@@ -647,6 +720,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
   final String? meterNo;
   final String? parentAccountId;
   final int sortOrder;
+  final int? updatedAt;
   const AccountRow({
     required this.id,
     required this.propertyId,
@@ -658,6 +732,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     this.meterNo,
     this.parentAccountId,
     required this.sortOrder,
+    this.updatedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -680,6 +755,9 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       map['parent_account_id'] = Variable<String>(parentAccountId);
     }
     map['sort_order'] = Variable<int>(sortOrder);
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<int>(updatedAt);
+    }
     return map;
   }
 
@@ -703,6 +781,9 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
           ? const Value.absent()
           : Value(parentAccountId),
       sortOrder: Value(sortOrder),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
     );
   }
 
@@ -724,6 +805,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       meterNo: serializer.fromJson<String?>(json['meterNo']),
       parentAccountId: serializer.fromJson<String?>(json['parentAccountId']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      updatedAt: serializer.fromJson<int?>(json['updatedAt']),
     );
   }
   @override
@@ -740,6 +822,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       'meterNo': serializer.toJson<String?>(meterNo),
       'parentAccountId': serializer.toJson<String?>(parentAccountId),
       'sortOrder': serializer.toJson<int>(sortOrder),
+      'updatedAt': serializer.toJson<int?>(updatedAt),
     };
   }
 
@@ -754,6 +837,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     Value<String?> meterNo = const Value.absent(),
     Value<String?> parentAccountId = const Value.absent(),
     int? sortOrder,
+    Value<int?> updatedAt = const Value.absent(),
   }) => AccountRow(
     id: id ?? this.id,
     propertyId: propertyId ?? this.propertyId,
@@ -769,6 +853,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
         ? parentAccountId.value
         : this.parentAccountId,
     sortOrder: sortOrder ?? this.sortOrder,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
   );
   AccountRow copyWithCompanion(AccountsCompanion data) {
     return AccountRow(
@@ -790,6 +875,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
           ? data.parentAccountId.value
           : this.parentAccountId,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
 
@@ -805,7 +891,8 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
           ..write('accountNo: $accountNo, ')
           ..write('meterNo: $meterNo, ')
           ..write('parentAccountId: $parentAccountId, ')
-          ..write('sortOrder: $sortOrder')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
@@ -822,6 +909,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     meterNo,
     parentAccountId,
     sortOrder,
+    updatedAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -836,7 +924,8 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
           other.accountNo == this.accountNo &&
           other.meterNo == this.meterNo &&
           other.parentAccountId == this.parentAccountId &&
-          other.sortOrder == this.sortOrder);
+          other.sortOrder == this.sortOrder &&
+          other.updatedAt == this.updatedAt);
 }
 
 class AccountsCompanion extends UpdateCompanion<AccountRow> {
@@ -850,6 +939,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
   final Value<String?> meterNo;
   final Value<String?> parentAccountId;
   final Value<int> sortOrder;
+  final Value<int?> updatedAt;
   final Value<int> rowid;
   const AccountsCompanion({
     this.id = const Value.absent(),
@@ -862,6 +952,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
     this.meterNo = const Value.absent(),
     this.parentAccountId = const Value.absent(),
     this.sortOrder = const Value.absent(),
+    this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AccountsCompanion.insert({
@@ -875,6 +966,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
     this.meterNo = const Value.absent(),
     this.parentAccountId = const Value.absent(),
     this.sortOrder = const Value.absent(),
+    this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        propertyId = Value(propertyId),
@@ -892,6 +984,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
     Expression<String>? meterNo,
     Expression<String>? parentAccountId,
     Expression<int>? sortOrder,
+    Expression<int>? updatedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -906,6 +999,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
       if (meterNo != null) 'meter_no': meterNo,
       if (parentAccountId != null) 'parent_account_id': parentAccountId,
       if (sortOrder != null) 'sort_order': sortOrder,
+      if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -921,6 +1015,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
     Value<String?>? meterNo,
     Value<String?>? parentAccountId,
     Value<int>? sortOrder,
+    Value<int?>? updatedAt,
     Value<int>? rowid,
   }) {
     return AccountsCompanion(
@@ -934,6 +1029,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
       meterNo: meterNo ?? this.meterNo,
       parentAccountId: parentAccountId ?? this.parentAccountId,
       sortOrder: sortOrder ?? this.sortOrder,
+      updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -973,6 +1069,9 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
     if (sortOrder.present) {
       map['sort_order'] = Variable<int>(sortOrder.value);
     }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -992,6 +1091,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
           ..write('meterNo: $meterNo, ')
           ..write('parentAccountId: $parentAccountId, ')
           ..write('sortOrder: $sortOrder, ')
+          ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1060,8 +1160,50 @@ class $BalanceSnapshotsTable extends BalanceSnapshots
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _uuidMeta = const VerificationMeta('uuid');
   @override
-  List<GeneratedColumn> get $columns => [id, accountId, date, balance, note];
+  late final GeneratedColumn<String> uuid = GeneratedColumn<String>(
+    'uuid',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: () => newSyncId('snap-'),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    clientDefault: nowMillis,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    accountId,
+    date,
+    balance,
+    note,
+    uuid,
+    updatedAt,
+    deletedAt,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1107,6 +1249,24 @@ class $BalanceSnapshotsTable extends BalanceSnapshots
         note.isAcceptableOrUnknown(data['note']!, _noteMeta),
       );
     }
+    if (data.containsKey('uuid')) {
+      context.handle(
+        _uuidMeta,
+        uuid.isAcceptableOrUnknown(data['uuid']!, _uuidMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -1136,6 +1296,18 @@ class $BalanceSnapshotsTable extends BalanceSnapshots
         DriftSqlType.string,
         data['${effectivePrefix}note'],
       ),
+      uuid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}uuid'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      ),
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
     );
   }
 
@@ -1151,12 +1323,18 @@ class SnapshotRow extends DataClass implements Insertable<SnapshotRow> {
   final DateTime date;
   final double balance;
   final String? note;
+  final String? uuid;
+  final int? updatedAt;
+  final int? deletedAt;
   const SnapshotRow({
     required this.id,
     required this.accountId,
     required this.date,
     required this.balance,
     this.note,
+    this.uuid,
+    this.updatedAt,
+    this.deletedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1168,6 +1346,15 @@ class SnapshotRow extends DataClass implements Insertable<SnapshotRow> {
     if (!nullToAbsent || note != null) {
       map['note'] = Variable<String>(note);
     }
+    if (!nullToAbsent || uuid != null) {
+      map['uuid'] = Variable<String>(uuid);
+    }
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<int>(updatedAt);
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
     return map;
   }
 
@@ -1178,6 +1365,13 @@ class SnapshotRow extends DataClass implements Insertable<SnapshotRow> {
       date: Value(date),
       balance: Value(balance),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      uuid: uuid == null && nullToAbsent ? const Value.absent() : Value(uuid),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
     );
   }
 
@@ -1192,6 +1386,9 @@ class SnapshotRow extends DataClass implements Insertable<SnapshotRow> {
       date: serializer.fromJson<DateTime>(json['date']),
       balance: serializer.fromJson<double>(json['balance']),
       note: serializer.fromJson<String?>(json['note']),
+      uuid: serializer.fromJson<String?>(json['uuid']),
+      updatedAt: serializer.fromJson<int?>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
     );
   }
   @override
@@ -1203,6 +1400,9 @@ class SnapshotRow extends DataClass implements Insertable<SnapshotRow> {
       'date': serializer.toJson<DateTime>(date),
       'balance': serializer.toJson<double>(balance),
       'note': serializer.toJson<String?>(note),
+      'uuid': serializer.toJson<String?>(uuid),
+      'updatedAt': serializer.toJson<int?>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
     };
   }
 
@@ -1212,12 +1412,18 @@ class SnapshotRow extends DataClass implements Insertable<SnapshotRow> {
     DateTime? date,
     double? balance,
     Value<String?> note = const Value.absent(),
+    Value<String?> uuid = const Value.absent(),
+    Value<int?> updatedAt = const Value.absent(),
+    Value<int?> deletedAt = const Value.absent(),
   }) => SnapshotRow(
     id: id ?? this.id,
     accountId: accountId ?? this.accountId,
     date: date ?? this.date,
     balance: balance ?? this.balance,
     note: note.present ? note.value : this.note,
+    uuid: uuid.present ? uuid.value : this.uuid,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
   SnapshotRow copyWithCompanion(BalanceSnapshotsCompanion data) {
     return SnapshotRow(
@@ -1226,6 +1432,9 @@ class SnapshotRow extends DataClass implements Insertable<SnapshotRow> {
       date: data.date.present ? data.date.value : this.date,
       balance: data.balance.present ? data.balance.value : this.balance,
       note: data.note.present ? data.note.value : this.note,
+      uuid: data.uuid.present ? data.uuid.value : this.uuid,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
 
@@ -1236,13 +1445,25 @@ class SnapshotRow extends DataClass implements Insertable<SnapshotRow> {
           ..write('accountId: $accountId, ')
           ..write('date: $date, ')
           ..write('balance: $balance, ')
-          ..write('note: $note')
+          ..write('note: $note, ')
+          ..write('uuid: $uuid, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, accountId, date, balance, note);
+  int get hashCode => Object.hash(
+    id,
+    accountId,
+    date,
+    balance,
+    note,
+    uuid,
+    updatedAt,
+    deletedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1251,7 +1472,10 @@ class SnapshotRow extends DataClass implements Insertable<SnapshotRow> {
           other.accountId == this.accountId &&
           other.date == this.date &&
           other.balance == this.balance &&
-          other.note == this.note);
+          other.note == this.note &&
+          other.uuid == this.uuid &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
 }
 
 class BalanceSnapshotsCompanion extends UpdateCompanion<SnapshotRow> {
@@ -1260,12 +1484,18 @@ class BalanceSnapshotsCompanion extends UpdateCompanion<SnapshotRow> {
   final Value<DateTime> date;
   final Value<double> balance;
   final Value<String?> note;
+  final Value<String?> uuid;
+  final Value<int?> updatedAt;
+  final Value<int?> deletedAt;
   const BalanceSnapshotsCompanion({
     this.id = const Value.absent(),
     this.accountId = const Value.absent(),
     this.date = const Value.absent(),
     this.balance = const Value.absent(),
     this.note = const Value.absent(),
+    this.uuid = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
   });
   BalanceSnapshotsCompanion.insert({
     this.id = const Value.absent(),
@@ -1273,6 +1503,9 @@ class BalanceSnapshotsCompanion extends UpdateCompanion<SnapshotRow> {
     required DateTime date,
     required double balance,
     this.note = const Value.absent(),
+    this.uuid = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
   }) : accountId = Value(accountId),
        date = Value(date),
        balance = Value(balance);
@@ -1282,6 +1515,9 @@ class BalanceSnapshotsCompanion extends UpdateCompanion<SnapshotRow> {
     Expression<DateTime>? date,
     Expression<double>? balance,
     Expression<String>? note,
+    Expression<String>? uuid,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1289,6 +1525,9 @@ class BalanceSnapshotsCompanion extends UpdateCompanion<SnapshotRow> {
       if (date != null) 'date': date,
       if (balance != null) 'balance': balance,
       if (note != null) 'note': note,
+      if (uuid != null) 'uuid': uuid,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
     });
   }
 
@@ -1298,6 +1537,9 @@ class BalanceSnapshotsCompanion extends UpdateCompanion<SnapshotRow> {
     Value<DateTime>? date,
     Value<double>? balance,
     Value<String?>? note,
+    Value<String?>? uuid,
+    Value<int?>? updatedAt,
+    Value<int?>? deletedAt,
   }) {
     return BalanceSnapshotsCompanion(
       id: id ?? this.id,
@@ -1305,6 +1547,9 @@ class BalanceSnapshotsCompanion extends UpdateCompanion<SnapshotRow> {
       date: date ?? this.date,
       balance: balance ?? this.balance,
       note: note ?? this.note,
+      uuid: uuid ?? this.uuid,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
     );
   }
 
@@ -1326,6 +1571,15 @@ class BalanceSnapshotsCompanion extends UpdateCompanion<SnapshotRow> {
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
+    if (uuid.present) {
+      map['uuid'] = Variable<String>(uuid.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
     return map;
   }
 
@@ -1336,7 +1590,10 @@ class BalanceSnapshotsCompanion extends UpdateCompanion<SnapshotRow> {
           ..write('accountId: $accountId, ')
           ..write('date: $date, ')
           ..write('balance: $balance, ')
-          ..write('note: $note')
+          ..write('note: $note, ')
+          ..write('uuid: $uuid, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
@@ -1411,6 +1668,39 @@ class $PaymentsTable extends Payments
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _uuidMeta = const VerificationMeta('uuid');
+  @override
+  late final GeneratedColumn<String> uuid = GeneratedColumn<String>(
+    'uuid',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: () => newSyncId('pay-'),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    clientDefault: nowMillis,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1419,6 +1709,9 @@ class $PaymentsTable extends Payments
     date,
     amount,
     note,
+    uuid,
+    updatedAt,
+    deletedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1473,6 +1766,24 @@ class $PaymentsTable extends Payments
         note.isAcceptableOrUnknown(data['note']!, _noteMeta),
       );
     }
+    if (data.containsKey('uuid')) {
+      context.handle(
+        _uuidMeta,
+        uuid.isAcceptableOrUnknown(data['uuid']!, _uuidMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -1506,6 +1817,18 @@ class $PaymentsTable extends Payments
         DriftSqlType.string,
         data['${effectivePrefix}note'],
       ),
+      uuid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}uuid'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      ),
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
     );
   }
 
@@ -1522,6 +1845,9 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
   final DateTime date;
   final double amount;
   final String? note;
+  final String? uuid;
+  final int? updatedAt;
+  final int? deletedAt;
   const PaymentRow({
     required this.id,
     required this.accountId,
@@ -1529,6 +1855,9 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     required this.date,
     required this.amount,
     this.note,
+    this.uuid,
+    this.updatedAt,
+    this.deletedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1541,6 +1870,15 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     if (!nullToAbsent || note != null) {
       map['note'] = Variable<String>(note);
     }
+    if (!nullToAbsent || uuid != null) {
+      map['uuid'] = Variable<String>(uuid);
+    }
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<int>(updatedAt);
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
     return map;
   }
 
@@ -1552,6 +1890,13 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       date: Value(date),
       amount: Value(amount),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      uuid: uuid == null && nullToAbsent ? const Value.absent() : Value(uuid),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
     );
   }
 
@@ -1567,6 +1912,9 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       date: serializer.fromJson<DateTime>(json['date']),
       amount: serializer.fromJson<double>(json['amount']),
       note: serializer.fromJson<String?>(json['note']),
+      uuid: serializer.fromJson<String?>(json['uuid']),
+      updatedAt: serializer.fromJson<int?>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
     );
   }
   @override
@@ -1579,6 +1927,9 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       'date': serializer.toJson<DateTime>(date),
       'amount': serializer.toJson<double>(amount),
       'note': serializer.toJson<String?>(note),
+      'uuid': serializer.toJson<String?>(uuid),
+      'updatedAt': serializer.toJson<int?>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
     };
   }
 
@@ -1589,6 +1940,9 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     DateTime? date,
     double? amount,
     Value<String?> note = const Value.absent(),
+    Value<String?> uuid = const Value.absent(),
+    Value<int?> updatedAt = const Value.absent(),
+    Value<int?> deletedAt = const Value.absent(),
   }) => PaymentRow(
     id: id ?? this.id,
     accountId: accountId ?? this.accountId,
@@ -1596,6 +1950,9 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
     date: date ?? this.date,
     amount: amount ?? this.amount,
     note: note.present ? note.value : this.note,
+    uuid: uuid.present ? uuid.value : this.uuid,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
   PaymentRow copyWithCompanion(PaymentsCompanion data) {
     return PaymentRow(
@@ -1605,6 +1962,9 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
       date: data.date.present ? data.date.value : this.date,
       amount: data.amount.present ? data.amount.value : this.amount,
       note: data.note.present ? data.note.value : this.note,
+      uuid: data.uuid.present ? data.uuid.value : this.uuid,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
 
@@ -1616,13 +1976,26 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
           ..write('type: $type, ')
           ..write('date: $date, ')
           ..write('amount: $amount, ')
-          ..write('note: $note')
+          ..write('note: $note, ')
+          ..write('uuid: $uuid, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, accountId, type, date, amount, note);
+  int get hashCode => Object.hash(
+    id,
+    accountId,
+    type,
+    date,
+    amount,
+    note,
+    uuid,
+    updatedAt,
+    deletedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1632,7 +2005,10 @@ class PaymentRow extends DataClass implements Insertable<PaymentRow> {
           other.type == this.type &&
           other.date == this.date &&
           other.amount == this.amount &&
-          other.note == this.note);
+          other.note == this.note &&
+          other.uuid == this.uuid &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
 }
 
 class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
@@ -1642,6 +2018,9 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
   final Value<DateTime> date;
   final Value<double> amount;
   final Value<String?> note;
+  final Value<String?> uuid;
+  final Value<int?> updatedAt;
+  final Value<int?> deletedAt;
   const PaymentsCompanion({
     this.id = const Value.absent(),
     this.accountId = const Value.absent(),
@@ -1649,6 +2028,9 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     this.date = const Value.absent(),
     this.amount = const Value.absent(),
     this.note = const Value.absent(),
+    this.uuid = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
   });
   PaymentsCompanion.insert({
     this.id = const Value.absent(),
@@ -1657,6 +2039,9 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     required DateTime date,
     required double amount,
     this.note = const Value.absent(),
+    this.uuid = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
   }) : accountId = Value(accountId),
        type = Value(type),
        date = Value(date),
@@ -1668,6 +2053,9 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     Expression<DateTime>? date,
     Expression<double>? amount,
     Expression<String>? note,
+    Expression<String>? uuid,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -1676,6 +2064,9 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
       if (date != null) 'date': date,
       if (amount != null) 'amount': amount,
       if (note != null) 'note': note,
+      if (uuid != null) 'uuid': uuid,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
     });
   }
 
@@ -1686,6 +2077,9 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     Value<DateTime>? date,
     Value<double>? amount,
     Value<String?>? note,
+    Value<String?>? uuid,
+    Value<int?>? updatedAt,
+    Value<int?>? deletedAt,
   }) {
     return PaymentsCompanion(
       id: id ?? this.id,
@@ -1694,6 +2088,9 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
       date: date ?? this.date,
       amount: amount ?? this.amount,
       note: note ?? this.note,
+      uuid: uuid ?? this.uuid,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
     );
   }
 
@@ -1718,6 +2115,15 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
+    if (uuid.present) {
+      map['uuid'] = Variable<String>(uuid.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
     return map;
   }
 
@@ -1729,7 +2135,10 @@ class PaymentsCompanion extends UpdateCompanion<PaymentRow> {
           ..write('type: $type, ')
           ..write('date: $date, ')
           ..write('amount: $amount, ')
-          ..write('note: $note')
+          ..write('note: $note, ')
+          ..write('uuid: $uuid, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
@@ -1820,6 +2229,39 @@ class $BillsTable extends Bills with TableInfo<$BillsTable, BillRow> {
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _uuidMeta = const VerificationMeta('uuid');
+  @override
+  late final GeneratedColumn<String> uuid = GeneratedColumn<String>(
+    'uuid',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: () => newSyncId('bill-'),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    clientDefault: nowMillis,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1829,6 +2271,9 @@ class $BillsTable extends Bills with TableInfo<$BillsTable, BillRow> {
     periodEnd,
     amountDue,
     dueDate,
+    uuid,
+    updatedAt,
+    deletedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1896,6 +2341,24 @@ class $BillsTable extends Bills with TableInfo<$BillsTable, BillRow> {
     } else if (isInserting) {
       context.missing(_dueDateMeta);
     }
+    if (data.containsKey('uuid')) {
+      context.handle(
+        _uuidMeta,
+        uuid.isAcceptableOrUnknown(data['uuid']!, _uuidMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -1933,6 +2396,18 @@ class $BillsTable extends Bills with TableInfo<$BillsTable, BillRow> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}due_date'],
       )!,
+      uuid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}uuid'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      ),
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
     );
   }
 
@@ -1950,6 +2425,9 @@ class BillRow extends DataClass implements Insertable<BillRow> {
   final DateTime periodEnd;
   final double amountDue;
   final DateTime dueDate;
+  final String? uuid;
+  final int? updatedAt;
+  final int? deletedAt;
   const BillRow({
     required this.id,
     required this.accountId,
@@ -1958,6 +2436,9 @@ class BillRow extends DataClass implements Insertable<BillRow> {
     required this.periodEnd,
     required this.amountDue,
     required this.dueDate,
+    this.uuid,
+    this.updatedAt,
+    this.deletedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1969,6 +2450,15 @@ class BillRow extends DataClass implements Insertable<BillRow> {
     map['period_end'] = Variable<DateTime>(periodEnd);
     map['amount_due'] = Variable<double>(amountDue);
     map['due_date'] = Variable<DateTime>(dueDate);
+    if (!nullToAbsent || uuid != null) {
+      map['uuid'] = Variable<String>(uuid);
+    }
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<int>(updatedAt);
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
     return map;
   }
 
@@ -1981,6 +2471,13 @@ class BillRow extends DataClass implements Insertable<BillRow> {
       periodEnd: Value(periodEnd),
       amountDue: Value(amountDue),
       dueDate: Value(dueDate),
+      uuid: uuid == null && nullToAbsent ? const Value.absent() : Value(uuid),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
     );
   }
 
@@ -1997,6 +2494,9 @@ class BillRow extends DataClass implements Insertable<BillRow> {
       periodEnd: serializer.fromJson<DateTime>(json['periodEnd']),
       amountDue: serializer.fromJson<double>(json['amountDue']),
       dueDate: serializer.fromJson<DateTime>(json['dueDate']),
+      uuid: serializer.fromJson<String?>(json['uuid']),
+      updatedAt: serializer.fromJson<int?>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
     );
   }
   @override
@@ -2010,6 +2510,9 @@ class BillRow extends DataClass implements Insertable<BillRow> {
       'periodEnd': serializer.toJson<DateTime>(periodEnd),
       'amountDue': serializer.toJson<double>(amountDue),
       'dueDate': serializer.toJson<DateTime>(dueDate),
+      'uuid': serializer.toJson<String?>(uuid),
+      'updatedAt': serializer.toJson<int?>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
     };
   }
 
@@ -2021,6 +2524,9 @@ class BillRow extends DataClass implements Insertable<BillRow> {
     DateTime? periodEnd,
     double? amountDue,
     DateTime? dueDate,
+    Value<String?> uuid = const Value.absent(),
+    Value<int?> updatedAt = const Value.absent(),
+    Value<int?> deletedAt = const Value.absent(),
   }) => BillRow(
     id: id ?? this.id,
     accountId: accountId ?? this.accountId,
@@ -2029,6 +2535,9 @@ class BillRow extends DataClass implements Insertable<BillRow> {
     periodEnd: periodEnd ?? this.periodEnd,
     amountDue: amountDue ?? this.amountDue,
     dueDate: dueDate ?? this.dueDate,
+    uuid: uuid.present ? uuid.value : this.uuid,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
   BillRow copyWithCompanion(BillsCompanion data) {
     return BillRow(
@@ -2041,6 +2550,9 @@ class BillRow extends DataClass implements Insertable<BillRow> {
       periodEnd: data.periodEnd.present ? data.periodEnd.value : this.periodEnd,
       amountDue: data.amountDue.present ? data.amountDue.value : this.amountDue,
       dueDate: data.dueDate.present ? data.dueDate.value : this.dueDate,
+      uuid: data.uuid.present ? data.uuid.value : this.uuid,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
 
@@ -2053,7 +2565,10 @@ class BillRow extends DataClass implements Insertable<BillRow> {
           ..write('periodStart: $periodStart, ')
           ..write('periodEnd: $periodEnd, ')
           ..write('amountDue: $amountDue, ')
-          ..write('dueDate: $dueDate')
+          ..write('dueDate: $dueDate, ')
+          ..write('uuid: $uuid, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
@@ -2067,6 +2582,9 @@ class BillRow extends DataClass implements Insertable<BillRow> {
     periodEnd,
     amountDue,
     dueDate,
+    uuid,
+    updatedAt,
+    deletedAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -2078,7 +2596,10 @@ class BillRow extends DataClass implements Insertable<BillRow> {
           other.periodStart == this.periodStart &&
           other.periodEnd == this.periodEnd &&
           other.amountDue == this.amountDue &&
-          other.dueDate == this.dueDate);
+          other.dueDate == this.dueDate &&
+          other.uuid == this.uuid &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
 }
 
 class BillsCompanion extends UpdateCompanion<BillRow> {
@@ -2089,6 +2610,9 @@ class BillsCompanion extends UpdateCompanion<BillRow> {
   final Value<DateTime> periodEnd;
   final Value<double> amountDue;
   final Value<DateTime> dueDate;
+  final Value<String?> uuid;
+  final Value<int?> updatedAt;
+  final Value<int?> deletedAt;
   const BillsCompanion({
     this.id = const Value.absent(),
     this.accountId = const Value.absent(),
@@ -2097,6 +2621,9 @@ class BillsCompanion extends UpdateCompanion<BillRow> {
     this.periodEnd = const Value.absent(),
     this.amountDue = const Value.absent(),
     this.dueDate = const Value.absent(),
+    this.uuid = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
   });
   BillsCompanion.insert({
     this.id = const Value.absent(),
@@ -2106,6 +2633,9 @@ class BillsCompanion extends UpdateCompanion<BillRow> {
     required DateTime periodEnd,
     required double amountDue,
     required DateTime dueDate,
+    this.uuid = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
   }) : accountId = Value(accountId),
        title = Value(title),
        periodStart = Value(periodStart),
@@ -2120,6 +2650,9 @@ class BillsCompanion extends UpdateCompanion<BillRow> {
     Expression<DateTime>? periodEnd,
     Expression<double>? amountDue,
     Expression<DateTime>? dueDate,
+    Expression<String>? uuid,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2129,6 +2662,9 @@ class BillsCompanion extends UpdateCompanion<BillRow> {
       if (periodEnd != null) 'period_end': periodEnd,
       if (amountDue != null) 'amount_due': amountDue,
       if (dueDate != null) 'due_date': dueDate,
+      if (uuid != null) 'uuid': uuid,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
     });
   }
 
@@ -2140,6 +2676,9 @@ class BillsCompanion extends UpdateCompanion<BillRow> {
     Value<DateTime>? periodEnd,
     Value<double>? amountDue,
     Value<DateTime>? dueDate,
+    Value<String?>? uuid,
+    Value<int?>? updatedAt,
+    Value<int?>? deletedAt,
   }) {
     return BillsCompanion(
       id: id ?? this.id,
@@ -2149,6 +2688,9 @@ class BillsCompanion extends UpdateCompanion<BillRow> {
       periodEnd: periodEnd ?? this.periodEnd,
       amountDue: amountDue ?? this.amountDue,
       dueDate: dueDate ?? this.dueDate,
+      uuid: uuid ?? this.uuid,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
     );
   }
 
@@ -2176,6 +2718,15 @@ class BillsCompanion extends UpdateCompanion<BillRow> {
     if (dueDate.present) {
       map['due_date'] = Variable<DateTime>(dueDate.value);
     }
+    if (uuid.present) {
+      map['uuid'] = Variable<String>(uuid.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
     return map;
   }
 
@@ -2188,7 +2739,10 @@ class BillsCompanion extends UpdateCompanion<BillRow> {
           ..write('periodStart: $periodStart, ')
           ..write('periodEnd: $periodEnd, ')
           ..write('amountDue: $amountDue, ')
-          ..write('dueDate: $dueDate')
+          ..write('dueDate: $dueDate, ')
+          ..write('uuid: $uuid, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
@@ -2248,8 +2802,49 @@ class $PaymentAllocationsTable extends PaymentAllocations
     type: DriftSqlType.double,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _uuidMeta = const VerificationMeta('uuid');
   @override
-  List<GeneratedColumn> get $columns => [id, paymentId, billId, amount];
+  late final GeneratedColumn<String> uuid = GeneratedColumn<String>(
+    'uuid',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: () => newSyncId('alloc-'),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    clientDefault: nowMillis,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    paymentId,
+    billId,
+    amount,
+    uuid,
+    updatedAt,
+    deletedAt,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2289,6 +2884,24 @@ class $PaymentAllocationsTable extends PaymentAllocations
     } else if (isInserting) {
       context.missing(_amountMeta);
     }
+    if (data.containsKey('uuid')) {
+      context.handle(
+        _uuidMeta,
+        uuid.isAcceptableOrUnknown(data['uuid']!, _uuidMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -2314,6 +2927,18 @@ class $PaymentAllocationsTable extends PaymentAllocations
         DriftSqlType.double,
         data['${effectivePrefix}amount'],
       )!,
+      uuid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}uuid'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      ),
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
     );
   }
 
@@ -2328,11 +2953,17 @@ class AllocationRow extends DataClass implements Insertable<AllocationRow> {
   final int paymentId;
   final int billId;
   final double amount;
+  final String? uuid;
+  final int? updatedAt;
+  final int? deletedAt;
   const AllocationRow({
     required this.id,
     required this.paymentId,
     required this.billId,
     required this.amount,
+    this.uuid,
+    this.updatedAt,
+    this.deletedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2341,6 +2972,15 @@ class AllocationRow extends DataClass implements Insertable<AllocationRow> {
     map['payment_id'] = Variable<int>(paymentId);
     map['bill_id'] = Variable<int>(billId);
     map['amount'] = Variable<double>(amount);
+    if (!nullToAbsent || uuid != null) {
+      map['uuid'] = Variable<String>(uuid);
+    }
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<int>(updatedAt);
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
     return map;
   }
 
@@ -2350,6 +2990,13 @@ class AllocationRow extends DataClass implements Insertable<AllocationRow> {
       paymentId: Value(paymentId),
       billId: Value(billId),
       amount: Value(amount),
+      uuid: uuid == null && nullToAbsent ? const Value.absent() : Value(uuid),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
     );
   }
 
@@ -2363,6 +3010,9 @@ class AllocationRow extends DataClass implements Insertable<AllocationRow> {
       paymentId: serializer.fromJson<int>(json['paymentId']),
       billId: serializer.fromJson<int>(json['billId']),
       amount: serializer.fromJson<double>(json['amount']),
+      uuid: serializer.fromJson<String?>(json['uuid']),
+      updatedAt: serializer.fromJson<int?>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
     );
   }
   @override
@@ -2373,6 +3023,9 @@ class AllocationRow extends DataClass implements Insertable<AllocationRow> {
       'paymentId': serializer.toJson<int>(paymentId),
       'billId': serializer.toJson<int>(billId),
       'amount': serializer.toJson<double>(amount),
+      'uuid': serializer.toJson<String?>(uuid),
+      'updatedAt': serializer.toJson<int?>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
     };
   }
 
@@ -2381,11 +3034,17 @@ class AllocationRow extends DataClass implements Insertable<AllocationRow> {
     int? paymentId,
     int? billId,
     double? amount,
+    Value<String?> uuid = const Value.absent(),
+    Value<int?> updatedAt = const Value.absent(),
+    Value<int?> deletedAt = const Value.absent(),
   }) => AllocationRow(
     id: id ?? this.id,
     paymentId: paymentId ?? this.paymentId,
     billId: billId ?? this.billId,
     amount: amount ?? this.amount,
+    uuid: uuid.present ? uuid.value : this.uuid,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
   AllocationRow copyWithCompanion(PaymentAllocationsCompanion data) {
     return AllocationRow(
@@ -2393,6 +3052,9 @@ class AllocationRow extends DataClass implements Insertable<AllocationRow> {
       paymentId: data.paymentId.present ? data.paymentId.value : this.paymentId,
       billId: data.billId.present ? data.billId.value : this.billId,
       amount: data.amount.present ? data.amount.value : this.amount,
+      uuid: data.uuid.present ? data.uuid.value : this.uuid,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
 
@@ -2402,13 +3064,17 @@ class AllocationRow extends DataClass implements Insertable<AllocationRow> {
           ..write('id: $id, ')
           ..write('paymentId: $paymentId, ')
           ..write('billId: $billId, ')
-          ..write('amount: $amount')
+          ..write('amount: $amount, ')
+          ..write('uuid: $uuid, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, paymentId, billId, amount);
+  int get hashCode =>
+      Object.hash(id, paymentId, billId, amount, uuid, updatedAt, deletedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2416,7 +3082,10 @@ class AllocationRow extends DataClass implements Insertable<AllocationRow> {
           other.id == this.id &&
           other.paymentId == this.paymentId &&
           other.billId == this.billId &&
-          other.amount == this.amount);
+          other.amount == this.amount &&
+          other.uuid == this.uuid &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
 }
 
 class PaymentAllocationsCompanion extends UpdateCompanion<AllocationRow> {
@@ -2424,17 +3093,26 @@ class PaymentAllocationsCompanion extends UpdateCompanion<AllocationRow> {
   final Value<int> paymentId;
   final Value<int> billId;
   final Value<double> amount;
+  final Value<String?> uuid;
+  final Value<int?> updatedAt;
+  final Value<int?> deletedAt;
   const PaymentAllocationsCompanion({
     this.id = const Value.absent(),
     this.paymentId = const Value.absent(),
     this.billId = const Value.absent(),
     this.amount = const Value.absent(),
+    this.uuid = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
   });
   PaymentAllocationsCompanion.insert({
     this.id = const Value.absent(),
     required int paymentId,
     required int billId,
     required double amount,
+    this.uuid = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
   }) : paymentId = Value(paymentId),
        billId = Value(billId),
        amount = Value(amount);
@@ -2443,12 +3121,18 @@ class PaymentAllocationsCompanion extends UpdateCompanion<AllocationRow> {
     Expression<int>? paymentId,
     Expression<int>? billId,
     Expression<double>? amount,
+    Expression<String>? uuid,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (paymentId != null) 'payment_id': paymentId,
       if (billId != null) 'bill_id': billId,
       if (amount != null) 'amount': amount,
+      if (uuid != null) 'uuid': uuid,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
     });
   }
 
@@ -2457,12 +3141,18 @@ class PaymentAllocationsCompanion extends UpdateCompanion<AllocationRow> {
     Value<int>? paymentId,
     Value<int>? billId,
     Value<double>? amount,
+    Value<String?>? uuid,
+    Value<int?>? updatedAt,
+    Value<int?>? deletedAt,
   }) {
     return PaymentAllocationsCompanion(
       id: id ?? this.id,
       paymentId: paymentId ?? this.paymentId,
       billId: billId ?? this.billId,
       amount: amount ?? this.amount,
+      uuid: uuid ?? this.uuid,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
     );
   }
 
@@ -2481,6 +3171,15 @@ class PaymentAllocationsCompanion extends UpdateCompanion<AllocationRow> {
     if (amount.present) {
       map['amount'] = Variable<double>(amount.value);
     }
+    if (uuid.present) {
+      map['uuid'] = Variable<String>(uuid.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
     return map;
   }
 
@@ -2490,7 +3189,10 @@ class PaymentAllocationsCompanion extends UpdateCompanion<AllocationRow> {
           ..write('id: $id, ')
           ..write('paymentId: $paymentId, ')
           ..write('billId: $billId, ')
-          ..write('amount: $amount')
+          ..write('amount: $amount, ')
+          ..write('uuid: $uuid, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
@@ -2572,6 +3274,39 @@ class $ReadingsTable extends Readings
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _uuidMeta = const VerificationMeta('uuid');
+  @override
+  late final GeneratedColumn<String> uuid = GeneratedColumn<String>(
+    'uuid',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    clientDefault: () => newSyncId('read-'),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    clientDefault: nowMillis,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2580,6 +3315,9 @@ class $ReadingsTable extends Readings
     date,
     cumulative,
     note,
+    uuid,
+    updatedAt,
+    deletedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2634,6 +3372,24 @@ class $ReadingsTable extends Readings
         note.isAcceptableOrUnknown(data['note']!, _noteMeta),
       );
     }
+    if (data.containsKey('uuid')) {
+      context.handle(
+        _uuidMeta,
+        uuid.isAcceptableOrUnknown(data['uuid']!, _uuidMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -2667,6 +3423,18 @@ class $ReadingsTable extends Readings
         DriftSqlType.string,
         data['${effectivePrefix}note'],
       ),
+      uuid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}uuid'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      ),
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
     );
   }
 
@@ -2683,6 +3451,9 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
   final DateTime date;
   final double cumulative;
   final String? note;
+  final String? uuid;
+  final int? updatedAt;
+  final int? deletedAt;
   const ReadingRow({
     required this.id,
     required this.accountId,
@@ -2690,6 +3461,9 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
     required this.date,
     required this.cumulative,
     this.note,
+    this.uuid,
+    this.updatedAt,
+    this.deletedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2702,6 +3476,15 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
     if (!nullToAbsent || note != null) {
       map['note'] = Variable<String>(note);
     }
+    if (!nullToAbsent || uuid != null) {
+      map['uuid'] = Variable<String>(uuid);
+    }
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<int>(updatedAt);
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
+    }
     return map;
   }
 
@@ -2713,6 +3496,13 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
       date: Value(date),
       cumulative: Value(cumulative),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
+      uuid: uuid == null && nullToAbsent ? const Value.absent() : Value(uuid),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
     );
   }
 
@@ -2728,6 +3518,9 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
       date: serializer.fromJson<DateTime>(json['date']),
       cumulative: serializer.fromJson<double>(json['cumulative']),
       note: serializer.fromJson<String?>(json['note']),
+      uuid: serializer.fromJson<String?>(json['uuid']),
+      updatedAt: serializer.fromJson<int?>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
     );
   }
   @override
@@ -2740,6 +3533,9 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
       'date': serializer.toJson<DateTime>(date),
       'cumulative': serializer.toJson<double>(cumulative),
       'note': serializer.toJson<String?>(note),
+      'uuid': serializer.toJson<String?>(uuid),
+      'updatedAt': serializer.toJson<int?>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
     };
   }
 
@@ -2750,6 +3546,9 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
     DateTime? date,
     double? cumulative,
     Value<String?> note = const Value.absent(),
+    Value<String?> uuid = const Value.absent(),
+    Value<int?> updatedAt = const Value.absent(),
+    Value<int?> deletedAt = const Value.absent(),
   }) => ReadingRow(
     id: id ?? this.id,
     accountId: accountId ?? this.accountId,
@@ -2757,6 +3556,9 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
     date: date ?? this.date,
     cumulative: cumulative ?? this.cumulative,
     note: note.present ? note.value : this.note,
+    uuid: uuid.present ? uuid.value : this.uuid,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
   ReadingRow copyWithCompanion(ReadingsCompanion data) {
     return ReadingRow(
@@ -2770,6 +3572,9 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
           ? data.cumulative.value
           : this.cumulative,
       note: data.note.present ? data.note.value : this.note,
+      uuid: data.uuid.present ? data.uuid.value : this.uuid,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
 
@@ -2781,14 +3586,26 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
           ..write('propertyId: $propertyId, ')
           ..write('date: $date, ')
           ..write('cumulative: $cumulative, ')
-          ..write('note: $note')
+          ..write('note: $note, ')
+          ..write('uuid: $uuid, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, accountId, propertyId, date, cumulative, note);
+  int get hashCode => Object.hash(
+    id,
+    accountId,
+    propertyId,
+    date,
+    cumulative,
+    note,
+    uuid,
+    updatedAt,
+    deletedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2798,7 +3615,10 @@ class ReadingRow extends DataClass implements Insertable<ReadingRow> {
           other.propertyId == this.propertyId &&
           other.date == this.date &&
           other.cumulative == this.cumulative &&
-          other.note == this.note);
+          other.note == this.note &&
+          other.uuid == this.uuid &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
 }
 
 class ReadingsCompanion extends UpdateCompanion<ReadingRow> {
@@ -2808,6 +3628,9 @@ class ReadingsCompanion extends UpdateCompanion<ReadingRow> {
   final Value<DateTime> date;
   final Value<double> cumulative;
   final Value<String?> note;
+  final Value<String?> uuid;
+  final Value<int?> updatedAt;
+  final Value<int?> deletedAt;
   const ReadingsCompanion({
     this.id = const Value.absent(),
     this.accountId = const Value.absent(),
@@ -2815,6 +3638,9 @@ class ReadingsCompanion extends UpdateCompanion<ReadingRow> {
     this.date = const Value.absent(),
     this.cumulative = const Value.absent(),
     this.note = const Value.absent(),
+    this.uuid = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
   });
   ReadingsCompanion.insert({
     this.id = const Value.absent(),
@@ -2823,6 +3649,9 @@ class ReadingsCompanion extends UpdateCompanion<ReadingRow> {
     required DateTime date,
     required double cumulative,
     this.note = const Value.absent(),
+    this.uuid = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
   }) : accountId = Value(accountId),
        propertyId = Value(propertyId),
        date = Value(date),
@@ -2834,6 +3663,9 @@ class ReadingsCompanion extends UpdateCompanion<ReadingRow> {
     Expression<DateTime>? date,
     Expression<double>? cumulative,
     Expression<String>? note,
+    Expression<String>? uuid,
+    Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2842,6 +3674,9 @@ class ReadingsCompanion extends UpdateCompanion<ReadingRow> {
       if (date != null) 'date': date,
       if (cumulative != null) 'cumulative': cumulative,
       if (note != null) 'note': note,
+      if (uuid != null) 'uuid': uuid,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
     });
   }
 
@@ -2852,6 +3687,9 @@ class ReadingsCompanion extends UpdateCompanion<ReadingRow> {
     Value<DateTime>? date,
     Value<double>? cumulative,
     Value<String?>? note,
+    Value<String?>? uuid,
+    Value<int?>? updatedAt,
+    Value<int?>? deletedAt,
   }) {
     return ReadingsCompanion(
       id: id ?? this.id,
@@ -2860,6 +3698,9 @@ class ReadingsCompanion extends UpdateCompanion<ReadingRow> {
       date: date ?? this.date,
       cumulative: cumulative ?? this.cumulative,
       note: note ?? this.note,
+      uuid: uuid ?? this.uuid,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
     );
   }
 
@@ -2884,6 +3725,15 @@ class ReadingsCompanion extends UpdateCompanion<ReadingRow> {
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
+    if (uuid.present) {
+      map['uuid'] = Variable<String>(uuid.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
     return map;
   }
 
@@ -2895,7 +3745,10 @@ class ReadingsCompanion extends UpdateCompanion<ReadingRow> {
           ..write('propertyId: $propertyId, ')
           ..write('date: $date, ')
           ..write('cumulative: $cumulative, ')
-          ..write('note: $note')
+          ..write('note: $note, ')
+          ..write('uuid: $uuid, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
@@ -3626,6 +4479,7 @@ typedef $$PropertiesTableCreateCompanionBuilder = PropertiesCompanion Function({
   Value<String?> address,
   Value<String> roleLabel,
   Value<bool> archived,
+  Value<int?> updatedAt,
   Value<int> rowid,
 });
 typedef $$PropertiesTableUpdateCompanionBuilder = PropertiesCompanion Function({
@@ -3634,6 +4488,7 @@ typedef $$PropertiesTableUpdateCompanionBuilder = PropertiesCompanion Function({
   Value<String?> address,
   Value<String> roleLabel,
   Value<bool> archived,
+  Value<int?> updatedAt,
   Value<int> rowid,
 });
 
@@ -3709,6 +4564,11 @@ class $$PropertiesTableFilterComposer
 
   ColumnFilters<bool> get archived => $composableBuilder(
     column: $table.archived,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3796,6 +4656,11 @@ class $$PropertiesTableOrderingComposer
     column: $table.archived,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PropertiesTableAnnotationComposer
@@ -3821,6 +4686,9 @@ class $$PropertiesTableAnnotationComposer
 
   GeneratedColumn<bool> get archived =>
       $composableBuilder(column: $table.archived, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
   Expression<T> accountsRefs<T extends Object>(
     Expression<T> Function($$AccountsTableAnnotationComposer a) f,
@@ -3906,6 +4774,7 @@ class $$PropertiesTableTableManager
                 Value<String?> address = const Value.absent(),
                 Value<String> roleLabel = const Value.absent(),
                 Value<bool> archived = const Value.absent(),
+                Value<int?> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PropertiesCompanion(
                 id: id,
@@ -3913,6 +4782,7 @@ class $$PropertiesTableTableManager
                 address: address,
                 roleLabel: roleLabel,
                 archived: archived,
+                updatedAt: updatedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3922,6 +4792,7 @@ class $$PropertiesTableTableManager
                 Value<String?> address = const Value.absent(),
                 Value<String> roleLabel = const Value.absent(),
                 Value<bool> archived = const Value.absent(),
+                Value<int?> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PropertiesCompanion.insert(
                 id: id,
@@ -3929,6 +4800,7 @@ class $$PropertiesTableTableManager
                 address: address,
                 roleLabel: roleLabel,
                 archived: archived,
+                updatedAt: updatedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -4023,6 +4895,7 @@ typedef $$AccountsTableCreateCompanionBuilder = AccountsCompanion Function({
   Value<String?> meterNo,
   Value<String?> parentAccountId,
   Value<int> sortOrder,
+  Value<int?> updatedAt,
   Value<int> rowid,
 });
 typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
@@ -4036,6 +4909,7 @@ typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
   Value<String?> meterNo,
   Value<String?> parentAccountId,
   Value<int> sortOrder,
+  Value<int?> updatedAt,
   Value<int> rowid,
 });
 
@@ -4223,6 +5097,11 @@ class $$AccountsTableFilterComposer
 
   ColumnFilters<int> get sortOrder => $composableBuilder(
     column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4454,6 +5333,11 @@ class $$AccountsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$PropertiesTableOrderingComposer get propertyId {
     final $$PropertiesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -4519,6 +5403,9 @@ class $$AccountsTableAnnotationComposer
 
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
 
   $$PropertiesTableAnnotationComposer get propertyId {
     final $$PropertiesTableAnnotationComposer composer = $composerBuilder(
@@ -4740,6 +5627,7 @@ class $$AccountsTableTableManager
                 Value<String?> meterNo = const Value.absent(),
                 Value<String?> parentAccountId = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
+                Value<int?> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AccountsCompanion(
                 id: id,
@@ -4752,6 +5640,7 @@ class $$AccountsTableTableManager
                 meterNo: meterNo,
                 parentAccountId: parentAccountId,
                 sortOrder: sortOrder,
+                updatedAt: updatedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -4766,6 +5655,7 @@ class $$AccountsTableTableManager
                 Value<String?> meterNo = const Value.absent(),
                 Value<String?> parentAccountId = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
+                Value<int?> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AccountsCompanion.insert(
                 id: id,
@@ -4778,6 +5668,7 @@ class $$AccountsTableTableManager
                 meterNo: meterNo,
                 parentAccountId: parentAccountId,
                 sortOrder: sortOrder,
+                updatedAt: updatedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -4997,6 +5888,9 @@ typedef $$BalanceSnapshotsTableCreateCompanionBuilder =
       required DateTime date,
       required double balance,
       Value<String?> note,
+      Value<String?> uuid,
+      Value<int?> updatedAt,
+      Value<int?> deletedAt,
     });
 typedef $$BalanceSnapshotsTableUpdateCompanionBuilder =
     BalanceSnapshotsCompanion Function({
@@ -5005,6 +5899,9 @@ typedef $$BalanceSnapshotsTableUpdateCompanionBuilder =
       Value<DateTime> date,
       Value<double> balance,
       Value<String?> note,
+      Value<String?> uuid,
+      Value<int?> updatedAt,
+      Value<int?> deletedAt,
     });
 
 final class $$BalanceSnapshotsTableReferences
@@ -5062,6 +5959,21 @@ class $$BalanceSnapshotsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get uuid => $composableBuilder(
+    column: $table.uuid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$AccountsTableFilterComposer get accountId {
     final $$AccountsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -5115,6 +6027,21 @@ class $$BalanceSnapshotsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get uuid => $composableBuilder(
+    column: $table.uuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$AccountsTableOrderingComposer get accountId {
     final $$AccountsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -5159,6 +6086,15 @@ class $$BalanceSnapshotsTableAnnotationComposer
 
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get uuid =>
+      $composableBuilder(column: $table.uuid, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 
   $$AccountsTableAnnotationComposer get accountId {
     final $$AccountsTableAnnotationComposer composer = $composerBuilder(
@@ -5219,12 +6155,18 @@ class $$BalanceSnapshotsTableTableManager
                 Value<DateTime> date = const Value.absent(),
                 Value<double> balance = const Value.absent(),
                 Value<String?> note = const Value.absent(),
+                Value<String?> uuid = const Value.absent(),
+                Value<int?> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
               }) => BalanceSnapshotsCompanion(
                 id: id,
                 accountId: accountId,
                 date: date,
                 balance: balance,
                 note: note,
+                uuid: uuid,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
               ),
           createCompanionCallback:
               ({
@@ -5233,12 +6175,18 @@ class $$BalanceSnapshotsTableTableManager
                 required DateTime date,
                 required double balance,
                 Value<String?> note = const Value.absent(),
+                Value<String?> uuid = const Value.absent(),
+                Value<int?> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
               }) => BalanceSnapshotsCompanion.insert(
                 id: id,
                 accountId: accountId,
                 date: date,
                 balance: balance,
                 note: note,
+                uuid: uuid,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -5312,6 +6260,9 @@ typedef $$PaymentsTableCreateCompanionBuilder = PaymentsCompanion Function({
   required DateTime date,
   required double amount,
   Value<String?> note,
+  Value<String?> uuid,
+  Value<int?> updatedAt,
+  Value<int?> deletedAt,
 });
 typedef $$PaymentsTableUpdateCompanionBuilder = PaymentsCompanion Function({
   Value<int> id,
@@ -5320,6 +6271,9 @@ typedef $$PaymentsTableUpdateCompanionBuilder = PaymentsCompanion Function({
   Value<DateTime> date,
   Value<double> amount,
   Value<String?> note,
+  Value<String?> uuid,
+  Value<int?> updatedAt,
+  Value<int?> deletedAt,
 });
 
 final class $$PaymentsTableReferences
@@ -5396,6 +6350,21 @@ class $$PaymentsTableFilterComposer
 
   ColumnFilters<String> get note => $composableBuilder(
     column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get uuid => $composableBuilder(
+    column: $table.uuid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5482,6 +6451,21 @@ class $$PaymentsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get uuid => $composableBuilder(
+    column: $table.uuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$AccountsTableOrderingComposer get accountId {
     final $$AccountsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -5529,6 +6513,15 @@ class $$PaymentsTableAnnotationComposer
 
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get uuid =>
+      $composableBuilder(column: $table.uuid, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 
   $$AccountsTableAnnotationComposer get accountId {
     final $$AccountsTableAnnotationComposer composer = $composerBuilder(
@@ -5614,6 +6607,9 @@ class $$PaymentsTableTableManager
                 Value<DateTime> date = const Value.absent(),
                 Value<double> amount = const Value.absent(),
                 Value<String?> note = const Value.absent(),
+                Value<String?> uuid = const Value.absent(),
+                Value<int?> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
               }) => PaymentsCompanion(
                 id: id,
                 accountId: accountId,
@@ -5621,6 +6617,9 @@ class $$PaymentsTableTableManager
                 date: date,
                 amount: amount,
                 note: note,
+                uuid: uuid,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
               ),
           createCompanionCallback:
               ({
@@ -5630,6 +6629,9 @@ class $$PaymentsTableTableManager
                 required DateTime date,
                 required double amount,
                 Value<String?> note = const Value.absent(),
+                Value<String?> uuid = const Value.absent(),
+                Value<int?> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
               }) => PaymentsCompanion.insert(
                 id: id,
                 accountId: accountId,
@@ -5637,6 +6639,9 @@ class $$PaymentsTableTableManager
                 date: date,
                 amount: amount,
                 note: note,
+                uuid: uuid,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -5735,6 +6740,9 @@ typedef $$BillsTableCreateCompanionBuilder = BillsCompanion Function({
   required DateTime periodEnd,
   required double amountDue,
   required DateTime dueDate,
+  Value<String?> uuid,
+  Value<int?> updatedAt,
+  Value<int?> deletedAt,
 });
 typedef $$BillsTableUpdateCompanionBuilder = BillsCompanion Function({
   Value<int> id,
@@ -5744,6 +6752,9 @@ typedef $$BillsTableUpdateCompanionBuilder = BillsCompanion Function({
   Value<DateTime> periodEnd,
   Value<double> amountDue,
   Value<DateTime> dueDate,
+  Value<String?> uuid,
+  Value<int?> updatedAt,
+  Value<int?> deletedAt,
 });
 
 final class $$BillsTableReferences
@@ -5824,6 +6835,21 @@ class $$BillsTableFilterComposer extends Composer<_$AppDatabase, $BillsTable> {
 
   ColumnFilters<DateTime> get dueDate => $composableBuilder(
     column: $table.dueDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get uuid => $composableBuilder(
+    column: $table.uuid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5915,6 +6941,21 @@ class $$BillsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get uuid => $composableBuilder(
+    column: $table.uuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$AccountsTableOrderingComposer get accountId {
     final $$AccountsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -5967,6 +7008,15 @@ class $$BillsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get dueDate =>
       $composableBuilder(column: $table.dueDate, builder: (column) => column);
+
+  GeneratedColumn<String> get uuid =>
+      $composableBuilder(column: $table.uuid, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 
   $$AccountsTableAnnotationComposer get accountId {
     final $$AccountsTableAnnotationComposer composer = $composerBuilder(
@@ -6053,6 +7103,9 @@ class $$BillsTableTableManager
                 Value<DateTime> periodEnd = const Value.absent(),
                 Value<double> amountDue = const Value.absent(),
                 Value<DateTime> dueDate = const Value.absent(),
+                Value<String?> uuid = const Value.absent(),
+                Value<int?> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
               }) => BillsCompanion(
                 id: id,
                 accountId: accountId,
@@ -6061,6 +7114,9 @@ class $$BillsTableTableManager
                 periodEnd: periodEnd,
                 amountDue: amountDue,
                 dueDate: dueDate,
+                uuid: uuid,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
               ),
           createCompanionCallback:
               ({
@@ -6071,6 +7127,9 @@ class $$BillsTableTableManager
                 required DateTime periodEnd,
                 required double amountDue,
                 required DateTime dueDate,
+                Value<String?> uuid = const Value.absent(),
+                Value<int?> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
               }) => BillsCompanion.insert(
                 id: id,
                 accountId: accountId,
@@ -6079,6 +7138,9 @@ class $$BillsTableTableManager
                 periodEnd: periodEnd,
                 amountDue: amountDue,
                 dueDate: dueDate,
+                uuid: uuid,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -6175,6 +7237,9 @@ typedef $$PaymentAllocationsTableCreateCompanionBuilder =
       required int paymentId,
       required int billId,
       required double amount,
+      Value<String?> uuid,
+      Value<int?> updatedAt,
+      Value<int?> deletedAt,
     });
 typedef $$PaymentAllocationsTableUpdateCompanionBuilder =
     PaymentAllocationsCompanion Function({
@@ -6182,6 +7247,9 @@ typedef $$PaymentAllocationsTableUpdateCompanionBuilder =
       Value<int> paymentId,
       Value<int> billId,
       Value<double> amount,
+      Value<String?> uuid,
+      Value<int?> updatedAt,
+      Value<int?> deletedAt,
     });
 
 final class $$PaymentAllocationsTableReferences
@@ -6244,6 +7312,21 @@ class $$PaymentAllocationsTableFilterComposer
 
   ColumnFilters<double> get amount => $composableBuilder(
     column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get uuid => $composableBuilder(
+    column: $table.uuid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6313,6 +7396,21 @@ class $$PaymentAllocationsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get uuid => $composableBuilder(
+    column: $table.uuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$PaymentsTableOrderingComposer get paymentId {
     final $$PaymentsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -6374,6 +7472,15 @@ class $$PaymentAllocationsTableAnnotationComposer
 
   GeneratedColumn<double> get amount =>
       $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get uuid =>
+      $composableBuilder(column: $table.uuid, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 
   $$PaymentsTableAnnotationComposer get paymentId {
     final $$PaymentsTableAnnotationComposer composer = $composerBuilder(
@@ -6459,11 +7566,17 @@ class $$PaymentAllocationsTableTableManager
                 Value<int> paymentId = const Value.absent(),
                 Value<int> billId = const Value.absent(),
                 Value<double> amount = const Value.absent(),
+                Value<String?> uuid = const Value.absent(),
+                Value<int?> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
               }) => PaymentAllocationsCompanion(
                 id: id,
                 paymentId: paymentId,
                 billId: billId,
                 amount: amount,
+                uuid: uuid,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
               ),
           createCompanionCallback:
               ({
@@ -6471,11 +7584,17 @@ class $$PaymentAllocationsTableTableManager
                 required int paymentId,
                 required int billId,
                 required double amount,
+                Value<String?> uuid = const Value.absent(),
+                Value<int?> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
               }) => PaymentAllocationsCompanion.insert(
                 id: id,
                 paymentId: paymentId,
                 billId: billId,
                 amount: amount,
+                uuid: uuid,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -6560,6 +7679,9 @@ typedef $$ReadingsTableCreateCompanionBuilder = ReadingsCompanion Function({
   required DateTime date,
   required double cumulative,
   Value<String?> note,
+  Value<String?> uuid,
+  Value<int?> updatedAt,
+  Value<int?> deletedAt,
 });
 typedef $$ReadingsTableUpdateCompanionBuilder = ReadingsCompanion Function({
   Value<int> id,
@@ -6568,6 +7690,9 @@ typedef $$ReadingsTableUpdateCompanionBuilder = ReadingsCompanion Function({
   Value<DateTime> date,
   Value<double> cumulative,
   Value<String?> note,
+  Value<String?> uuid,
+  Value<int?> updatedAt,
+  Value<int?> deletedAt,
 });
 
 final class $$ReadingsTableReferences
@@ -6635,6 +7760,21 @@ class $$ReadingsTableFilterComposer
 
   ColumnFilters<String> get note => $composableBuilder(
     column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get uuid => $composableBuilder(
+    column: $table.uuid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6714,6 +7854,21 @@ class $$ReadingsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get uuid => $composableBuilder(
+    column: $table.uuid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$AccountsTableOrderingComposer get accountId {
     final $$AccountsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -6783,6 +7938,15 @@ class $$ReadingsTableAnnotationComposer
 
   GeneratedColumn<String> get note =>
       $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get uuid =>
+      $composableBuilder(column: $table.uuid, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 
   $$AccountsTableAnnotationComposer get accountId {
     final $$AccountsTableAnnotationComposer composer = $composerBuilder(
@@ -6865,6 +8029,9 @@ class $$ReadingsTableTableManager
                 Value<DateTime> date = const Value.absent(),
                 Value<double> cumulative = const Value.absent(),
                 Value<String?> note = const Value.absent(),
+                Value<String?> uuid = const Value.absent(),
+                Value<int?> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
               }) => ReadingsCompanion(
                 id: id,
                 accountId: accountId,
@@ -6872,6 +8039,9 @@ class $$ReadingsTableTableManager
                 date: date,
                 cumulative: cumulative,
                 note: note,
+                uuid: uuid,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
               ),
           createCompanionCallback:
               ({
@@ -6881,6 +8051,9 @@ class $$ReadingsTableTableManager
                 required DateTime date,
                 required double cumulative,
                 Value<String?> note = const Value.absent(),
+                Value<String?> uuid = const Value.absent(),
+                Value<int?> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
               }) => ReadingsCompanion.insert(
                 id: id,
                 accountId: accountId,
@@ -6888,6 +8061,9 @@ class $$ReadingsTableTableManager
                 date: date,
                 cumulative: cumulative,
                 note: note,
+                uuid: uuid,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
               ),
           withReferenceMapper: (p0) => p0
               .map(
