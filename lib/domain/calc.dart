@@ -1,0 +1,351 @@
+import 'dart:math' as math;
+
+import '../data/database.dart';
+import 'models.dart';
+import 'money.dart';
+
+/// 纯计算层：不依赖 Flutter，便于单元测试。
+class LedgerCalc {
+  static DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  static int daysBetween(DateTime a, DateTime b) =>
+      dateOnly(b).difference(dateOnly(a)).inDays;
+
+  static bool sameMonth(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month;
+
+  static int daysInMonth(DateTime d) => DateTime(d.year, d.month + 1, 0).day;
+
+  static List<SnapshotRow> snapshotsFor(LedgerData data, String accountId) {
+    final rows = data.snapshots.where((s) => s.accountId == accountId).toList();
+    rows.sort((a, b) => a.date.compareTo(b.date));
+    return rows;
+  }
+
+  static List<PaymentRow> rechargesFor(LedgerData data, String accountId) {
+    return data.payments
+        .where((p) => p.accountId == accountId && p.type == 'recharge')
+        .toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+  }
+
+  /// 两个相邻快照之间构成一个计费区间。
+  /// 区间扣费 = 期初余额 + 期间充值 − 期末余额。
+  static List<BalanceInterval> intervalsFor(
+    LedgerData data,
+    String accountId,
+    DateTime today,
+  ) {
+    final snapshots = snapshotsFor(data, accountId);
+    final recharges = rechargesFor(data, accountId);
+    final intervals = <BalanceInterval>[];
+
+    for (var i = 0; i + 1 < snapshots.length; i++) {
+      final start = snapshots[i];
+      final end = snapshots[i + 1];
+      final days = daysBetween(start.date, end.date);
+      if (days <= 0) continue;
+
+      final startDay = dateOnly(start.date);
+      final endDay = dateOnly(end.date);
+      var recharge = 0.0;
+      for (final payment in recharges) {
+        final day = dateOnly(payment.date);
+        if (day.isAfter(startDay) && !day.isAfter(endDay)) {
+          recharge += payment.amount;
+        }
+      }
+
+      final deduction = start.balance + recharge - end.balance;
+      final isLatest = i == snapshots.length - 2;
+      final ongoing = isLatest && sameMonth(end.date, today);
+      final crossMonth = !sameMonth(start.date, end.date);
+
+      intervals.add(
+        BalanceInterval(
+          start: startDay,
+          end: endDay,
+          deduction: deduction,
+          recharge: recharge,
+          days: days,
+          status: ongoing
+              ? IntervalStatus.ongoing
+              : crossMonth
+                  ? IntervalStatus.estimated
+                  : IntervalStatus.real,
+        ),
+      );
+    }
+    return intervals;
+  }
+
+  static AccountBalanceInfo balanceInfo(
+    LedgerData data,
+    AccountRow account,
+    DateTime today,
+  ) {
+    final snapshots = snapshotsFor(data, account.id);
+    if (snapshots.isEmpty) {
+      return AccountBalanceInfo(
+        account: account,
+        balance: 0,
+        lastDate: null,
+        dailyAverage: 0,
+        daysLeft: null,
+      );
+    }
+
+    final intervals = intervalsFor(data, account.id, today);
+    final lastInterval = intervals.isEmpty ? null : intervals.last;
+    final dailyAverage = lastInterval == null || lastInterval.days <= 0
+        ? 0.0
+        : math.max(0.0, lastInterval.deduction) / lastInterval.days;
+    final balance = snapshots.last.balance;
+    final daysLeft = dailyAverage > 0
+        ? math.max(0.0, balance) / dailyAverage
+        : null;
+
+    return AccountBalanceInfo(
+      account: account,
+      balance: balance,
+      lastDate: dateOnly(snapshots.last.date),
+      dailyAverage: dailyAverage,
+      daysLeft: daysLeft,
+    );
+  }
+
+  static List<KindBalance> balancesByKind(
+    LedgerData data,
+    String? propertyId,
+    DateTime today,
+  ) {
+    final result = <KindBalance>[];
+
+    for (final kind in const [
+      UtilityKind.electric,
+      UtilityKind.water,
+      UtilityKind.gas,
+    ]) {
+      final accounts = data.accounts
+          .where((a) =>
+              a.kind == kind.name &&
+              a.settlementMode == 'prepaid' &&
+              (propertyId == null || a.propertyId == propertyId))
+          .toList();
+      if (accounts.isEmpty) {
+        result.add(KindBalance(
+          kind: kind,
+          balance: 0,
+          dailyAverage: 0,
+          daysLeft: null,
+          accountIds: const [],
+        ));
+        continue;
+      }
+
+      var balance = 0.0;
+      var daily = 0.0;
+      for (final account in accounts) {
+        final info = balanceInfo(data, account, today);
+        balance += info.balance;
+        daily += info.dailyAverage;
+      }
+
+      result.add(
+        KindBalance(
+          kind: kind,
+          balance: balance,
+          dailyAverage: daily,
+          daysLeft: daily > 0 ? math.max(0, balance) / daily : null,
+          accountIds: accounts.map((a) => a.id).toList(),
+        ),
+      );
+    }
+    return result;
+  }
+
+  static double billPaid(LedgerData data, BillRow bill) {
+    var paid = 0.0;
+    for (final allocation in data.allocations) {
+      if (allocation.billId == bill.id) paid += allocation.amount;
+    }
+    return paid;
+  }
+
+  static double billRemaining(LedgerData data, BillRow bill) =>
+      math.max(0.0, bill.amountDue - billPaid(data, bill));
+
+  /// 归属到 [rangeStart, rangeEndExclusive) 的消耗费用（权责发生制）。
+  static Map<UtilityKind, double> expenseByKind(
+    LedgerData data,
+    String? propertyId,
+    DateTime rangeStart,
+    DateTime rangeEndExclusive,
+    DateTime today,
+  ) {
+    final result = {for (final kind in UtilityKind.values) kind: 0.0};
+
+    bool inScope(AccountRow account) =>
+        propertyId == null || account.propertyId == propertyId;
+
+    for (final account in data.accounts) {
+      if (!inScope(account)) continue;
+
+      if (account.settlementMode == 'prepaid') {
+        final kind = utilityKindFromId(account.kind);
+        for (final interval in intervalsFor(data, account.id, today)) {
+          final overlapStart = interval.start.isAfter(rangeStart)
+              ? interval.start
+              : rangeStart;
+          final overlapEnd = interval.end.isBefore(rangeEndExclusive)
+              ? interval.end
+              : rangeEndExclusive;
+          final days = daysBetween(overlapStart, overlapEnd);
+          if (days <= 0) continue;
+          result[kind] =
+              result[kind]! + interval.deduction * days / interval.days;
+        }
+      }
+    }
+
+    final accountsById = {for (final a in data.accounts) a.id: a};
+    for (final bill in data.bills) {
+      final account = accountsById[bill.accountId];
+      if (account == null || !inScope(account)) continue;
+
+      final periodStart = dateOnly(bill.periodStart);
+      final periodEndExclusive =
+          dateOnly(bill.periodEnd).add(const Duration(days: 1));
+      final spanDays = daysBetween(periodStart, periodEndExclusive);
+      if (spanDays <= 0) continue;
+
+      final overlapStart =
+          periodStart.isAfter(rangeStart) ? periodStart : rangeStart;
+      final overlapEnd = periodEndExclusive.isBefore(rangeEndExclusive)
+          ? periodEndExclusive
+          : rangeEndExclusive;
+      final days = daysBetween(overlapStart, overlapEnd);
+      if (days <= 0) continue;
+
+      final kind = utilityKindFromId(account.kind);
+      result[kind] = result[kind]! + bill.amountDue * days / spanDays;
+    }
+
+    return result;
+  }
+
+  static MonthlySummary monthlySummary(
+    LedgerData data,
+    String? propertyId,
+    DateTime today,
+  ) {
+    final todayDay = dateOnly(today);
+    final monthStart = DateTime(today.year, today.month, 1);
+    final rangeEnd = todayDay.add(const Duration(days: 1));
+    final previousStart = DateTime(today.year, today.month - 1, 1);
+    final previousEnd = DateTime(today.year, today.month, 1);
+
+    final byKind =
+        expenseByKind(data, propertyId, monthStart, rangeEnd, today);
+    final previousByKind = expenseByKind(
+      data,
+      propertyId,
+      previousStart,
+      previousEnd,
+      today,
+    );
+
+    return MonthlySummary(
+      total: byKind.values.fold(0.0, (sum, value) => sum + value),
+      byKind: byKind,
+      previousTotal:
+          previousByKind.values.fold(0.0, (sum, value) => sum + value),
+      previousByKind: previousByKind,
+      elapsedDays: daysBetween(monthStart, rangeEnd),
+      previousDays: daysBetween(previousStart, previousEnd),
+    );
+  }
+
+  static List<ReminderItem> reminders(
+    LedgerData data,
+    String? propertyId,
+    DateTime today,
+  ) {
+    final items = <ReminderItem>[];
+
+    for (final account in data.accounts) {
+      if (account.settlementMode != 'prepaid') continue;
+      if (propertyId != null && account.propertyId != propertyId) continue;
+
+      final info = balanceInfo(data, account, today);
+      if (!info.hasData) continue;
+
+      final days = info.daysLeft;
+      final threshold = account.lowBalanceThreshold ?? 0;
+      if (days != null && days <= 10) {
+        items.add(
+          ReminderItem(
+            kind: utilityKindFromId(account.kind),
+            title: '${account.name}可用天数偏低',
+            subtitle:
+                '余额 ${yuan(info.balance)} · 预计可用 ${days.floor()} 天',
+            severity: ReminderSeverity.warning,
+          ),
+        );
+      } else if (threshold > 0 && info.balance <= threshold) {
+        items.add(
+          ReminderItem(
+            kind: utilityKindFromId(account.kind),
+            title: '${account.name}余额低于阈值',
+            subtitle: '余额 ${yuan(info.balance)} · 阈值 ${yuan(threshold)}',
+            severity: ReminderSeverity.warning,
+          ),
+        );
+      }
+    }
+
+    final accountsById = {for (final a in data.accounts) a.id: a};
+    for (final bill in data.bills) {
+      final account = accountsById[bill.accountId];
+      if (account == null) continue;
+      if (propertyId != null && account.propertyId != propertyId) continue;
+
+      final remaining = billRemaining(data, bill);
+      if (remaining <= 0.5) continue;
+
+      final dueDay = dateOnly(bill.dueDate);
+      final overdueDays = daysBetween(dueDay, today);
+      final overdue = overdueDays > 0;
+
+      items.add(
+        ReminderItem(
+          kind: utilityKindFromId(account.kind),
+          title: bill.title,
+          subtitle: overdue
+              ? '待缴 ${yuan(remaining)} · 已逾期 $overdueDays 天'
+              : '待缴 ${yuan(remaining)} · ${monthDayCn(dueDay)}到期',
+          severity: overdue ? ReminderSeverity.overdue : ReminderSeverity.due,
+        ),
+      );
+    }
+
+    items.sort((a, b) {
+      final bySeverity = a.severity.index.compareTo(b.severity.index);
+      if (bySeverity != 0) return bySeverity;
+      return a.title.compareTo(b.title);
+    });
+    return items;
+  }
+
+  /// 抄表校准：根据最近一次读数和本次读数估算用量。
+  static ReadingRow? lastReading(LedgerData data, String accountId) {
+    ReadingRow? latest;
+    for (final reading in data.readings) {
+      if (reading.accountId != accountId) continue;
+      if (latest == null || reading.date.isAfter(latest.date)) {
+        latest = reading;
+      }
+    }
+    return latest;
+  }
+}

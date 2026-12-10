@@ -1,0 +1,116 @@
+import '../data/database.dart';
+
+enum UtilityKind { electric, water, gas, property, heat }
+
+UtilityKind utilityKindFromId(String id) {
+  for (final kind in UtilityKind.values) {
+    if (kind.name == id) return kind;
+  }
+  return UtilityKind.electric;
+}
+
+enum IntervalStatus { real, estimated, ongoing }
+
+extension IntervalStatusLabel on IntervalStatus {
+  String get label => switch (this) {
+        IntervalStatus.real => '真实',
+        IntervalStatus.estimated => '估算·跨月',
+        IntervalStatus.ongoing => '进行中',
+      };
+}
+
+class BalanceInterval {
+  const BalanceInterval({
+    required this.start,
+    required this.end,
+    required this.deduction,
+    required this.recharge,
+    required this.days,
+    required this.status,
+  });
+
+  final DateTime start;
+  final DateTime end;
+  final double deduction;
+  final double recharge;
+  final int days;
+  final IntervalStatus status;
+}
+
+class AccountBalanceInfo {
+  const AccountBalanceInfo({
+    required this.account,
+    required this.balance,
+    required this.lastDate,
+    required this.dailyAverage,
+    required this.daysLeft,
+  });
+
+  final AccountRow account;
+  final double balance;
+  final DateTime? lastDate;
+  final double dailyAverage;
+  final double? daysLeft;
+
+  bool get hasData => lastDate != null;
+}
+
+class KindBalance {
+  const KindBalance({
+    required this.kind,
+    required this.balance,
+    required this.dailyAverage,
+    required this.daysLeft,
+    required this.accountIds,
+  });
+
+  final UtilityKind kind;
+  final double balance;
+  final double dailyAverage;
+  final double? daysLeft;
+  final List<String> accountIds;
+}
+
+class MonthlySummary {
+  const MonthlySummary({
+    required this.total,
+    required this.byKind,
+    required this.previousTotal,
+    required this.previousByKind,
+    required this.elapsedDays,
+    required this.previousDays,
+  });
+
+  final double total;
+  final Map<UtilityKind, double> byKind;
+  final double previousTotal;
+  final Map<UtilityKind, double> previousByKind;
+  final int elapsedDays;
+  final int previousDays;
+
+  double get dailyAverage => elapsedDays <= 0 ? 0 : total / elapsedDays;
+
+  double get previousDailyAverage =>
+      previousDays <= 0 ? 0 : previousTotal / previousDays;
+
+  double? get dailyDeltaPercent {
+    if (previousDailyAverage <= 0) return null;
+    return (dailyAverage - previousDailyAverage) / previousDailyAverage * 100;
+  }
+}
+
+enum ReminderSeverity { warning, due, overdue }
+
+class ReminderItem {
+  const ReminderItem({
+    required this.kind,
+    required this.title,
+    required this.subtitle,
+    required this.severity,
+  });
+
+  final UtilityKind kind;
+  final String title;
+  final String subtitle;
+  final ReminderSeverity severity;
+}
