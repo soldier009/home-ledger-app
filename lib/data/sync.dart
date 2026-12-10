@@ -297,13 +297,12 @@ class MergeReport {
 }
 
 class SyncService {
-  SyncService({required this.db, SyncConfigStore? store, http.Client? httpClient})
-      : _store = store ?? SyncConfigStore(),
-        _httpClient = httpClient;
+  SyncService({required this.db, SyncConfigStore? store, this.httpClient})
+      : _store = store ?? SyncConfigStore();
 
   final AppDatabase db;
   final SyncConfigStore _store;
-  final http.Client? _httpClient;
+  final http.Client? httpClient;
 
   Future<DateTime?> lastSyncAt() => _store.lastSyncAt();
 
@@ -311,7 +310,7 @@ class SyncService {
   Future<SyncResult> sync() async {
     final config = await _store.load();
     _ensureConfigured(config);
-    final client = WebDavClient(config, client: _httpClient);
+    final client = WebDavClient(config, client: httpClient);
 
     var applied = 0;
     var conflicts = 0;
@@ -336,7 +335,7 @@ class SyncService {
   Future<RestoreReport> restore() async {
     final config = await _store.load();
     _ensureConfigured(config);
-    final client = WebDavClient(config, client: _httpClient);
+    final client = WebDavClient(config, client: httpClient);
     final remote = await client.download();
     if (remote == null || remote.trim().isEmpty) {
       throw SyncException('云端还没有备份，请先执行一次同步');
@@ -812,7 +811,7 @@ Future<void> _mergeBills(
             BillsCompanion(
               uuid: Value(newSyncId('bill-conflict-')),
               accountId: Value(accountId),
-              title: '${_text(item['title']) ?? existing.title}（冲突副本）',
+              title: Value('${_text(item['title']) ?? existing.title}（冲突副本）'),
               periodStart: Value(_date(item['period_start'])),
               periodEnd: Value(_date(item['period_end'])),
               amountDue: Value(_double(item['amount_due'])),
