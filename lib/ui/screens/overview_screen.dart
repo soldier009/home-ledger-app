@@ -10,6 +10,7 @@ import '../../domain/money.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'balance_curve_screen.dart';
+import 'bill_screen.dart';
 
 class OverviewScreen extends ConsumerWidget {
   const OverviewScreen({super.key});
@@ -115,7 +116,12 @@ class _Body extends ConsumerWidget {
           )
         else
           for (final reminder in reminders) ...[
-            _ReminderCard(reminder: reminder),
+            _ReminderCard(
+              reminder: reminder,
+              onTap: reminder.billId == null
+                  ? null
+                  : () => _openBill(context, reminder.billId!),
+            ),
             const SizedBox(height: 7),
           ],
       ],
@@ -130,6 +136,33 @@ class _Body extends ConsumerWidget {
           fontWeight: FontWeight.w400,
         ),
       );
+
+  /// 点提醒里的账单，直接进入缴费，并定位到账单所属房产。
+  void _openBill(BuildContext context, int billId) {
+    String? targetProperty = propertyId;
+    if (targetProperty == null) {
+      for (final bill in data.bills) {
+        if (bill.id != billId) continue;
+        for (final account in data.accounts) {
+          if (account.id == bill.accountId) {
+            targetProperty = account.propertyId;
+            break;
+          }
+        }
+        break;
+      }
+    }
+
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => BillScreen(
+          initialPropertyId: targetProperty,
+          initialTab: 1,
+          initialBillId: billId,
+        ),
+      ),
+    );
+  }
 }
 
 class _Header extends StatelessWidget {
@@ -708,9 +741,10 @@ class _UsageCard extends StatelessWidget {
 }
 
 class _ReminderCard extends StatelessWidget {
-  const _ReminderCard({required this.reminder});
+  const _ReminderCard({required this.reminder, this.onTap});
 
   final ReminderItem reminder;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -723,6 +757,7 @@ class _ReminderCard extends StatelessWidget {
     return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
       radius: 15,
+      onTap: onTap,
       child: Row(
         children: [
           UtilityIcon(kind: reminder.kind),

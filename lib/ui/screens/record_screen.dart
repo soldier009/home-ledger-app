@@ -9,6 +9,7 @@ import '../../domain/models.dart';
 import '../../domain/money.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'bill_screen.dart';
 
 class RecordScreen extends ConsumerStatefulWidget {
   const RecordScreen({
@@ -204,6 +205,17 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
           ),
           const Spacer(),
+          TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => BillScreen(initialPropertyId: _propertyId),
+              ),
+            ),
+            child: const Text(
+              '账单',
+              style: TextStyle(fontSize: 11, color: AppColors.green2),
+            ),
+          ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: const Text(

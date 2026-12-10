@@ -238,4 +238,52 @@ class AppDatabase extends _$AppDatabase {
       ),
     );
   }
+
+  Future<int> addBill({
+    required String accountId,
+    required String title,
+    required DateTime periodStart,
+    required DateTime periodEnd,
+    required double amountDue,
+    required DateTime dueDate,
+  }) {
+    return into(bills).insert(
+      BillsCompanion.insert(
+        accountId: accountId,
+        title: title,
+        periodStart: periodStart,
+        periodEnd: periodEnd,
+        amountDue: amountDue,
+        dueDate: dueDate,
+      ),
+    );
+  }
+
+  /// 缴账单：一笔缴费 + 一条账单项分摊，写入同一事务。
+  Future<void> addBillPayment({
+    required int billId,
+    required String accountId,
+    required DateTime date,
+    required double amount,
+    String? note,
+  }) async {
+    await transaction(() async {
+      final paymentId = await into(payments).insert(
+        PaymentsCompanion.insert(
+          accountId: accountId,
+          type: 'bill_payment',
+          date: date,
+          amount: amount,
+          note: Value(note),
+        ),
+      );
+      await into(paymentAllocations).insert(
+        PaymentAllocationsCompanion.insert(
+          paymentId: paymentId,
+          billId: billId,
+          amount: amount,
+        ),
+      );
+    });
+  }
 }

@@ -175,6 +175,58 @@ class LedgerCalc {
   static double billRemaining(LedgerData data, BillRow bill) =>
       math.max(0.0, bill.amountDue - billPaid(data, bill));
 
+  /// 某套房的账单，未缴/逾期排前面，已缴清排最后。
+  static List<BillInfo> billsFor(
+    LedgerData data,
+    String propertyId,
+    DateTime today,
+  ) {
+    final accountsById = {for (final a in data.accounts) a.id: a};
+    final propertiesById = {for (final p in data.properties) p.id: p};
+    final result = <BillInfo>[];
+
+    for (final bill in data.bills) {
+      final account = accountsById[bill.accountId];
+      if (account == null || account.propertyId != propertyId) continue;
+
+      final paid = billPaid(data, bill);
+      final remaining = billRemaining(data, bill);
+      final overdueDays = daysBetween(dateOnly(bill.dueDate), today);
+
+      final BillStatus status;
+      if (remaining <= 0.5) {
+        status = BillStatus.paid;
+      } else if (paid > 0.5) {
+        status = BillStatus.partial;
+      } else if (overdueDays > 0) {
+        status = BillStatus.overdue;
+      } else {
+        status = BillStatus.unpaid;
+      }
+
+      result.add(
+        BillInfo(
+          bill: bill,
+          account: account,
+          propertyName: propertiesById[propertyId]?.name ?? '',
+          paid: paid,
+          remaining: remaining,
+          overdueDays: overdueDays,
+          status: status,
+        ),
+      );
+    }
+
+    result.sort((a, b) {
+      final aDone = a.status == BillStatus.paid ? 1 : 0;
+      final bDone = b.status == BillStatus.paid ? 1 : 0;
+      if (aDone != bDone) return aDone.compareTo(bDone);
+      if (aDone == 1) return b.bill.dueDate.compareTo(a.bill.dueDate);
+      return a.bill.dueDate.compareTo(b.bill.dueDate);
+    });
+    return result;
+  }
+
   /// 归属到 [rangeStart, rangeEndExclusive) 的消耗费用（权责发生制）。
   static Map<UtilityKind, double> expenseByKind(
     LedgerData data,
@@ -325,6 +377,7 @@ class LedgerCalc {
               ? '待缴 ${yuan(remaining)} · 已逾期 $overdueDays 天'
               : '待缴 ${yuan(remaining)} · ${monthDayCn(dueDay)}到期',
           severity: overdue ? ReminderSeverity.overdue : ReminderSeverity.due,
+          billId: bill.id,
         ),
       );
     }

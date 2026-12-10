@@ -107,10 +107,49 @@ class ReminderItem {
     required this.title,
     required this.subtitle,
     required this.severity,
+    this.billId,
   });
 
   final UtilityKind kind;
   final String title;
   final String subtitle;
   final ReminderSeverity severity;
+
+  /// 若这条提醒来自某张账单，记录账单 id，便于点击后直达缴费。
+  final int? billId;
+}
+
+enum BillStatus { paid, partial, unpaid, overdue }
+
+extension BillStatusLabel on BillStatus {
+  String get label => switch (this) {
+        BillStatus.paid => '已缴清',
+        BillStatus.partial => '部分缴纳',
+        BillStatus.unpaid => '待缴',
+        BillStatus.overdue => '逾期',
+      };
+}
+
+class BillInfo {
+  const BillInfo({
+    required this.bill,
+    required this.account,
+    required this.propertyName,
+    required this.paid,
+    required this.remaining,
+    required this.overdueDays,
+    required this.status,
+  });
+
+  final BillRow bill;
+  final AccountRow account;
+  final String propertyName;
+  final double paid;
+  final double remaining;
+  final int overdueDays;
+  final BillStatus status;
+
+  UtilityKind get kind => utilityKindFromId(account.kind);
+
+  bool get canPay => remaining > 0.5;
 }
