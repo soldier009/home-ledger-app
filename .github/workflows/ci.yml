@@ -116,8 +116,16 @@ jobs:
       - name: 运行测试
         run: flutter test
 
-      - name: 构建 Web（大资源走 jsDelivr 镜像，入口页仍留在 Pages）
-        run: flutter build web --release --no-web-resources-cdn --base-href "https://cdn.jsdelivr.net/gh/${{ github.repository }}@web-dist/"
+      - name: 构建 Web（本地 CanvasKit）
+        run: flutter build web --release --no-web-resources-cdn --base-href "/${{ github.event.repository.name }}/"
+
+      # 入口页很小，留在 Pages；3.7MB 的 main.dart.js 与 CanvasKit 改由 jsDelivr 提供，
+      # 绕开 Pages 在国内被限速的问题（实测 Pages ~7KB/s，jsDelivr ~1.7MB/s）。
+      - name: 把资源根切到 jsDelivr 镜像
+        run: |
+          CDN="https://cdn.jsdelivr.net/gh/${{ github.repository }}@web-dist/"
+          sed -i "s|<base href=\"/${{ github.event.repository.name }}/\">|<base href=\"${CDN}\">|" build/web/index.html
+          grep -o '<base href="[^"]*"' build/web/index.html
 
       # APK 不再随每次推送构建：优先用本次产物，否则复用 latest Release 里的那一份
       - name: 取出本次构建的 APK（若有）
