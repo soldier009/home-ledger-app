@@ -337,10 +337,11 @@ class _RecordEditorSheet extends ConsumerStatefulWidget {
   final _Record record;
 
   @override
-  ConsumerState<RecordEditorSheet> createState() => _RecordEditorSheetState();
+  ConsumerState<_RecordEditorSheet> createState() =>
+      _RecordEditorSheetState();
 }
 
-class _RecordEditorSheetState extends ConsumerState<RecordEditorSheet> {
+class _RecordEditorSheetState extends ConsumerState<_RecordEditorSheet> {
   late DateTime _date = widget.record.date;
   late DateTime _periodStart = _date;
   late DateTime _periodEnd = _date;
