@@ -28,3 +28,18 @@ function showBootError(error) {
       '</div>';
   }
 }
+
+// 加载超过 10 秒就把等待时间显示出来，方便判断是慢还是卡死。
+const bootStartedAt = Date.now();
+setInterval(function () {
+  const hint = document.getElementById('loading-hint');
+  if (!hint) return;
+  const seconds = Math.floor((Date.now() - bootStartedAt) / 1000);
+  if (seconds < 10) return;
+  hint.textContent =
+    '已等待 ' + seconds + ' 秒，正在下载应用资源…\n' +
+    '如果超过 1 分钟仍无变化，多半是网络线路问题，请换 Wi-Fi / 4G 或稍后再试。';
+  hint.style.whiteSpace = 'pre-wrap';
+  hint.style.textAlign = 'center';
+  hint.style.padding = '0 26px';
+}, 1000);
