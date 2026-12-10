@@ -77,4 +77,4 @@ flutter build apk --release        # 产物：build/app/outputs/flutter-apk/app-
 flutter build web --release        # 产物：build/web
 ```
 
-> Web 部署在子路径时需加 `--base-href "/<仓库名>/"`，CI 已自动处理，无需手动设置。
+> Web 部署在子路径时需加 `--base-href "/<仓库名>/"`；国内访问还必须加 `--no-web-resources-cdn`，否则 CanvasKit 会从被墙的 gstatic 加载导致白屏。CI 已自动带上这两个参数，无需手动设置。
