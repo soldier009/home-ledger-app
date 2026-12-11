@@ -96,6 +96,10 @@ jobs:
   # ============================================================
   build-web:
     name: 构建 Web 并发布到 Pages
+    # 必须等 APK 构建结束：否则会抢在 artifact 上传前取包，
+    # 回退到上一次 Release 的旧 APK 并挂进网页版。
+    needs: [build-android]
+    if: always()
     runs-on: ubuntu-latest
     steps:
       - name: 检出代码
@@ -165,6 +169,8 @@ jobs:
             mkdir -p build/web/apk
             cp "$APK" build/web/apk/home-ledger.apk
             echo "APK 已挂载到 /apk/home-ledger.apk（来源：$APK）"
+            ls -l build/web/apk/home-ledger.apk
+            md5sum build/web/apk/home-ledger.apk
           else
             echo "没有可用 APK，跳过挂载"
           fi
