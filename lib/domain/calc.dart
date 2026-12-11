@@ -294,7 +294,13 @@ class LedgerCalc {
     DateTime today,
   ) {
     final start = DateTime(month.year, month.month, 1);
-    final end = DateTime(month.year, month.month + 1, 1);
+    final monthEnd = DateTime(month.year, month.month + 1, 1);
+    // 当月只统计到今天：否则账期覆盖整月的账单（物业费、采暖季等）
+    // 会把本月剩余天数也摊进来，比总览的「本月居住支出」多出一截。
+    final todayEnd = dateOnly(today).add(const Duration(days: 1));
+    final end = monthEnd.isAfter(todayEnd) && todayEnd.isAfter(start)
+        ? todayEnd
+        : monthEnd;
 
     final byKind = expenseByKind(data, propertyId, start, end, today);
     final previous = expenseByKind(
@@ -413,12 +419,10 @@ class LedgerCalc {
     final points = <MonthExpensePoint>[];
     for (var offset = count - 1; offset >= 0; offset--) {
       final start = DateTime(month.year, month.month - offset, 1);
-      final end = DateTime(month.year, month.month - offset + 1, 1);
-      final byKind = expenseByKind(data, propertyId, start, end, today);
       points.add(
         MonthExpensePoint(
           month: start,
-          total: byKind.values.fold(0.0, (sum, value) => sum + value),
+          total: monthReport(data, propertyId, start, today).expense,
         ),
       );
     }

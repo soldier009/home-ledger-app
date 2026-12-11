@@ -51,6 +51,27 @@ void main() {
     await db.close();
   });
 
+  test('当月报表的消耗与总览本月居住支出一致', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedIfEmpty(db);
+
+    final data = await db.loadAll();
+    final now = DateTime.now();
+    final thisMonth = DateTime(now.year, now.month, 1);
+
+    for (final property in data.properties) {
+      final report = LedgerCalc.monthReport(data, property.id, thisMonth, now);
+      final summary = LedgerCalc.monthlySummary(data, property.id, now);
+      expect(
+        report.expense,
+        closeTo(summary.total, 0.01),
+        reason: '${property.name} 的当月消耗应与总览一致',
+      );
+    }
+
+    await db.close();
+  });
+
   testWidgets('报表页在常见手机尺寸下不溢出', (tester) async {
     for (final width in [360.0, 390.0, 430.0]) {
       tester.view.physicalSize = Size(width * 3, 844 * 3);
