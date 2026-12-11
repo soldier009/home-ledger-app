@@ -714,7 +714,7 @@ class _CloudBackupSectionState extends ConsumerState<_CloudBackupSection> {
         const SizedBox(height: 6),
         const Text(
           '通过你自己的 Cloudflare Worker 中转；备份内容仍会加密，Worker 只看到密文。',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 9,
             color: Color(0xFFA19D96),
             height: 1.6,
