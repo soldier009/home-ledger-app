@@ -10,7 +10,7 @@ import '../../domain/money.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
-enum _RecordType { snapshot, recharge, billPayment, bill }
+enum _RecordType { snapshot, recharge, billPayment, bill, reading }
 
 class _Record {
   const _Record({
@@ -24,6 +24,7 @@ class _Record {
     this.note,
     this.periodStart,
     this.periodEnd,
+    this.amountText,
   });
 
   final _RecordType type;
@@ -38,6 +39,9 @@ class _Record {
   /// 仅账单有账期。
   final DateTime? periodStart;
   final DateTime? periodEnd;
+
+  /// 抄表读数的单位不是金额，单独给展示文本。
+  final String? amountText;
 }
 
 /// 记录历史：充值、缴费、账单、余额快照的查看与修改入口。
@@ -50,8 +54,10 @@ class HistoryScreen extends ConsumerStatefulWidget {
 
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   int _filter = 0;
+  int _range = 0;
 
-  static const _filters = ['全部', '充值', '缴费', '账单', '余额'];
+  static const _filters = ['全部', '充值', '缴费', '账单', '余额', '抄表'];
+  static const _ranges = ['全部时间', '本月', '近三月', '今年'];
 
   @override
   Widget build(BuildContext context) {
@@ -76,13 +82,15 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 ),
                 data: (data) {
                   final records = _records(data)
-                      .where((record) => _matches(record))
+                      .where((record) => _matches(record) && _inRange(record.date))
                       .toList();
                   if (records.isEmpty) {
-                    return const EmptyPlaceholder(
+                    return EmptyPlaceholder(
                       icon: Icons.receipt_long_rounded,
-                      title: '还没有记录',
-                      subtitle: '在总览里记一笔，或到账单页缴费后就会出现在这里。',
+                      title: _filtered ? '没有符合条件的记录' : '还没有记录',
+                      subtitle: _filtered
+                          ? '换一个类型或时间段试试。'
+                          : '在总览里记一笔，或到账单页缴费后就会出现在这里。',
                     );
                   }
                   return ListView(
@@ -94,7 +102,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       ],
                       const SizedBox(height: 6),
                       Text(
-                        '轻点一条记录即可修改日期、金额，也可以删除。'
+                        '轻点一条记录即可修改日期、金额或读数，也可以删除。'
                         '删除账单不会删掉已付的钱，只清掉账单本身。',
                         style: const TextStyle(
                           fontSize: 9,
@@ -113,51 +121,161 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     );
   }
 
+  bool get _filtered => _filter != 0 || _range != 0;
+
   Widget _topBar() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 4, 12, 0),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-            color: const Color(0xFF45423D),
-          ),
-          const Text(
-            '记录历史',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-          ),
-          const Spacer(),
-          for (var index = 0; index < _filters.length; index++) ...[
-            if (index > 0) const SizedBox(width: 5),
-            GestureDetector(
-              onTap: () => setState(() => _filter = index),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                decoration: BoxDecoration(
-                  color: _filter == index ? AppColors.green : AppColors.card,
-                  borderRadius: BorderRadius.circular(99),
-                  border: Border.all(
-                    color: _filter == index ? AppColors.green : AppColors.line,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 4, 12, 0),
+          child: Row(
+            children: [
+              IconButton(
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                color: const Color(0xFF45423D),
+              ),
+              const Text(
+                '记录历史',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              ),
+              const Spacer(),
+              GestureDetector(
+                onTap: _pickRange,
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: _range == 0 ? AppColors.card : AppColors.greenSoft,
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(
+                      color: _range == 0 ? AppColors.line : AppColors.greenSoft,
+                    ),
                   ),
-                ),
-                child: Text(
-                  _filters[index],
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    color: _filter == index
-                        ? Colors.white
-                        : const Color(0xFF5F5C57),
-                    fontWeight:
-                        _filter == index ? FontWeight.w600 : FontWeight.w400,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _ranges[_range],
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w600,
+                          color: _range == 0
+                              ? const Color(0xFF5F5C57)
+                              : AppColors.green2,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(
+                        Icons.expand_more_rounded,
+                        size: 14,
+                        color: _range == 0
+                            ? const Color(0xFF9C978F)
+                            : AppColors.green2,
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ),
-          ],
-        ],
+            ],
+          ),
+        ),
+        SizedBox(
+          height: 34,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            itemCount: _filters.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 5),
+            itemBuilder: (_, index) => Center(child: _filterChip(index)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _filterChip(int index) {
+    final selected = _filter == index;
+    return GestureDetector(
+      onTap: () => setState(() => _filter = index),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.green : AppColors.card,
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(color: selected ? AppColors.green : AppColors.line),
+        ),
+        child: Text(
+          _filters[index],
+          style: TextStyle(
+            fontSize: 9.5,
+            color: selected ? Colors.white : const Color(0xFF5F5C57),
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+          ),
+        ),
       ),
     );
+  }
+
+  Future<void> _pickRange() async {
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: AppColors.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 12),
+            const Text(
+              '时间范围',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            for (var index = 0; index < _ranges.length; index++)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => Navigator.of(sheetContext).pop(index),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+                  decoration: const BoxDecoration(
+                    border: Border(bottom: BorderSide(color: AppColors.lineSoft)),
+                  ),
+                  child: Row(
+                    children: [
+                      Text(_ranges[index], style: const TextStyle(fontSize: 12.5)),
+                      const Spacer(),
+                      if (_range == index)
+                        const Icon(
+                          Icons.check_rounded,
+                          size: 16,
+                          color: AppColors.green2,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (picked != null && picked != _range) setState(() => _range = picked);
+  }
+
+  bool _inRange(DateTime date) {
+    final now = DateTime.now();
+    return switch (_range) {
+      1 => date.year == now.year && date.month == now.month,
+      2 => !date.isBefore(DateTime(now.year, now.month - 2, 1)),
+      3 => date.year == now.year,
+      _ => true,
+    };
   }
 
   bool _matches(_Record record) {
@@ -166,6 +284,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       2 => record.type == _RecordType.billPayment,
       3 => record.type == _RecordType.bill,
       4 => record.type == _RecordType.snapshot,
+      5 => record.type == _RecordType.reading,
       _ => true,
     };
   }
@@ -235,6 +354,26 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       );
     }
 
+    for (final reading in data.readings) {
+      final account = accountsById[reading.accountId];
+      if (account == null) continue;
+      final kind = utilityKindFromId(account.kind);
+      records.add(
+        _Record(
+          type: _RecordType.reading,
+          id: reading.id,
+          date: LedgerCalc.dateOnly(reading.date),
+          title: '${account.name} · 抄表',
+          subtitle: '累计读数',
+          amount: reading.cumulative,
+          kind: kind,
+          note: reading.note,
+          amountText:
+              '${reading.cumulative.toStringAsFixed(1)}${kind.unit.isEmpty ? '' : ' ${kind.unit}'}',
+        ),
+      );
+    }
+
     records.sort((a, b) {
       final byDate = b.date.compareTo(a.date);
       if (byDate != 0) return byDate;
@@ -242,19 +381,20 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     });
     return records;
   }
-
   Widget _recordCard(_Record record) {
     final label = switch (record.type) {
       _RecordType.snapshot => '余额',
       _RecordType.recharge => '充值',
       _RecordType.billPayment => '缴费',
       _RecordType.bill => '账单',
+      _RecordType.reading => '抄表',
     };
     final color = switch (record.type) {
       _RecordType.snapshot => AppColors.blue,
       _RecordType.recharge => AppColors.green2,
       _RecordType.billPayment => AppColors.purple,
       _RecordType.bill => AppColors.amber,
+      _RecordType.reading => AppColors.orange,
     };
 
     return AppCard(
@@ -293,7 +433,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                yuan(record.amount),
+                record.amountText ?? yuan(record.amount),
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -453,11 +593,55 @@ class _RecordEditorSheetState extends ConsumerState<_RecordEditorSheet> {
       _RecordType.recharge => '编辑充值',
       _RecordType.billPayment => '编辑缴费',
       _RecordType.bill => '编辑账单',
+      _RecordType.reading => '编辑抄表',
     };
   }
 
   List<Widget> _fields() {
     final isBill = widget.record.type == _RecordType.bill;
+    final isReading = widget.record.type == _RecordType.reading;
+    if (isReading) {
+      return [
+        _field(
+          '累计读数',
+          TextField(
+            controller: _amount,
+            textAlign: TextAlign.right,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+            decoration: const InputDecoration(
+              isDense: true,
+              border: InputBorder.none,
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+        ),
+        _field(
+          '抄表日期',
+          _dateButton(_date, (picked) => setState(() => _date = picked)),
+        ),
+        _field(
+          '备注',
+          TextField(
+            controller: _note,
+            textAlign: TextAlign.right,
+            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+            decoration: const InputDecoration(
+              isDense: true,
+              border: InputBorder.none,
+              contentPadding: EdgeInsets.zero,
+              hintText: '可留空',
+              hintStyle: TextStyle(fontSize: 11, color: Color(0xFFB7B2AA)),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          '修改读数只影响校准推算，不会改动账户余额。',
+          style: TextStyle(fontSize: 9, color: AppColors.sub, height: 1.5),
+        ),
+      ];
+    }
     return [
       if (isBill) ...[
         _field('账单名称', TextField(
@@ -611,6 +795,13 @@ class _RecordEditorSheetState extends ConsumerState<_RecordEditorSheet> {
             amountDue: amount,
             dueDate: LedgerCalc.dateOnly(_date),
           );
+        case _RecordType.reading:
+          await db.updateReading(
+            id: widget.record.id,
+            date: LedgerCalc.dateOnly(_date),
+            cumulative: amount,
+            note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+          );
       }
       if (!mounted) return;
       Navigator.of(context).pop(true);
@@ -660,6 +851,8 @@ class _RecordEditorSheetState extends ConsumerState<_RecordEditorSheet> {
           await db.deletePayment(widget.record.id);
         case _RecordType.bill:
           await db.deleteBill(widget.record.id);
+        case _RecordType.reading:
+          await db.deleteReading(widget.record.id);
       }
       if (!mounted) return;
       Navigator.of(context).pop(true);

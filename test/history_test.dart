@@ -75,6 +75,33 @@ void main() {
     await db.close();
   });
 
+  test('修改抄表读数生效，删除后不再出现在历史里', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedIfEmpty(db);
+
+    var data = await db.loadAll();
+    final reading = data.readings.first;
+
+    await db.updateReading(
+      id: reading.id,
+      date: reading.date,
+      cumulative: reading.cumulative + 12.5,
+      note: '修正读数',
+    );
+
+    data = await db.loadAll();
+    final updated = data.readings.firstWhere((item) => item.id == reading.id);
+    expect(updated.cumulative, closeTo(reading.cumulative + 12.5, 0.001));
+    expect(updated.note, '修正读数');
+
+    await db.deleteReading(reading.id);
+
+    data = await db.loadAll();
+    expect(data.readings.any((item) => item.id == reading.id), isFalse);
+
+    await db.close();
+  });
+
   testWidgets('记录历史页在常见尺寸下不溢出', (tester) async {
     for (final width in [360.0, 390.0]) {
       tester.view.physicalSize = Size(width * 3, 844 * 3);
@@ -95,6 +122,18 @@ void main() {
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.text('账单').first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('抄表').first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('全部时间').first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('本月').last);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 

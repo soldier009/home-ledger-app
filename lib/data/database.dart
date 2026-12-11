@@ -527,6 +527,35 @@ class AppDatabase extends _$AppDatabase {
     });
   }
 
+  Future<void> updateReading({
+    required int id,
+    required DateTime date,
+    required double cumulative,
+    String? note,
+  }) {
+    return (update(readings)..where((row) => row.id.equals(id))).write(
+      ReadingsCompanion(
+        date: Value(date),
+        cumulative: Value(cumulative),
+        note: Value(note),
+        updatedAt: Value(nowMillis()),
+      ),
+    );
+  }
+
+  Future<void> deleteReading(int id) async {
+    final row =
+        await (select(readings)..where((t) => t.id.equals(id))).getSingleOrNull();
+    if (row == null) return;
+    final now = _nextStamp(row.updatedAt ?? 0);
+    await (update(readings)..where((t) => t.id.equals(id))).write(
+      ReadingsCompanion(
+        deletedAt: Value(now),
+        updatedAt: Value(now),
+      ),
+    );
+  }
+
   Future<int> addReading({
     required String accountId,
     required String propertyId,
