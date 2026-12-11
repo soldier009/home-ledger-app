@@ -144,10 +144,15 @@ void main() {
       expect(find.text('按月明细'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      // 点柱子弹当月明细
-      await tester.ensureVisible(find.byKey(const ValueKey('bar-1')));
+      // 点柱子弹当月明细（柱状图在页面下方，先滚动到可见）
+      final bar = find.byKey(const ValueKey('bar-1'));
+      await tester.scrollUntilVisible(
+        bar,
+        160,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('bar-1')));
+      await tester.tap(bar);
       await tester.pumpAndSettle();
       expect(find.text('1 月明细'), findsOneWidget);
       expect(tester.takeException(), isNull);
