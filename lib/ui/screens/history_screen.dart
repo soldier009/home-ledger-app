@@ -94,7 +94,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     );
                   }
                   return ListView(
-                    padding: const EdgeInsets.fromLTRB(18, 0, 18, 30),
+                    padding: const EdgeInsets.fromLTRB(18, 8, 18, 30),
                     children: [
                       for (final record in records) ...[
                         _recordCard(record),
@@ -128,14 +128,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(8, 4, 12, 0),
+          padding: const EdgeInsets.fromLTRB(4, 4, 18, 0),
           child: Row(
             children: [
               IconButton(
                 onPressed: () => Navigator.of(context).pop(),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(width: 32, height: 32),
                 icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
                 color: const Color(0xFF45423D),
               ),
+              const SizedBox(width: 6),
               const Text(
                 '记录历史',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
@@ -147,7 +150,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 behavior: HitTestBehavior.opaque,
                 child: Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                   decoration: BoxDecoration(
                     color: _range == 0 ? AppColors.card : AppColors.greenSoft,
                     borderRadius: BorderRadius.circular(99),
@@ -171,7 +174,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       const SizedBox(width: 2),
                       Icon(
                         Icons.expand_more_rounded,
-                        size: 14,
+                        size: 13,
                         color: _range == 0
                             ? const Color(0xFF9C978F)
                             : AppColors.green2,
@@ -183,11 +186,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 6),
         SizedBox(
-          height: 34,
+          height: 26,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 18),
             itemCount: _filters.length,
             separatorBuilder: (_, _) => const SizedBox(width: 5),
             itemBuilder: (_, index) => Center(child: _filterChip(index)),
