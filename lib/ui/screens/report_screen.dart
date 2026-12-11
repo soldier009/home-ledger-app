@@ -190,12 +190,28 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
             Icons.chevron_left_rounded,
             _yearMode ? () => _shiftYear(-1) : () => _shiftMonth(-1),
           ),
-          Text(
-            _yearMode ? '${_month.year}年' : monthLabelCn(_month),
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: AppColors.ink,
+          GestureDetector(
+            key: const ValueKey('report-period'),
+            onTap: _yearMode ? _pickYear : _pickMonth,
+            behavior: HitTestBehavior.opaque,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _yearMode ? '${_month.year}年' : monthLabelCn(_month),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.ink,
+                  ),
+                ),
+                const SizedBox(width: 1),
+                const Icon(
+                  Icons.expand_more_rounded,
+                  size: 13,
+                  color: Color(0xFF9C978F),
+                ),
+              ],
             ),
           ),
           _arrow(
@@ -215,6 +231,181 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       behavior: HitTestBehavior.opaque,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        child: Icon(
+          icon,
+          size: 18,
+          color: onTap == null ? const Color(0xFFD4D0C9) : const Color(0xFF45423D),
+        ),
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------ 期间选择
+
+  Future<void> _pickMonth() async {
+    final now = DateTime.now();
+    var year = _month.year;
+    final picked = await showModalBottomSheet<DateTime>(
+      context: context,
+      backgroundColor: AppColors.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  '选择月份',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _sheetArrow(
+                      Icons.chevron_left_rounded,
+                      () => setSheetState(() => year -= 1),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: Text(
+                        '$year年',
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    _sheetArrow(
+                      Icons.chevron_right_rounded,
+                      year >= now.year
+                          ? null
+                          : () => setSheetState(() => year += 1),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (var month = 1; month <= 12; month++)
+                      _monthCell(year, month, now, sheetContext),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (picked != null) {
+      setState(() => _month = DateTime(picked.year, picked.month, 1));
+    }
+  }
+
+  Widget _monthCell(
+    int year,
+    int month,
+    DateTime now,
+    BuildContext sheetContext,
+  ) {
+    final enabled = year < now.year || (year == now.year && month <= now.month);
+    final selected = _month.year == year && _month.month == month;
+    return GestureDetector(
+      key: ValueKey('pick-month-$month'),
+      onTap: enabled
+          ? () => Navigator.of(sheetContext).pop(DateTime(year, month, 1))
+          : null,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        width: 66,
+        height: 34,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.green
+              : (enabled ? AppColors.paper : const Color(0xFFF4F2EE)),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: selected ? AppColors.green : AppColors.line),
+        ),
+        child: Text(
+          '$month月',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected
+                ? Colors.white
+                : (enabled ? AppColors.ink : const Color(0xFFC2BDB4)),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickYear() async {
+    final now = DateTime.now();
+    final years = [for (var y = now.year; y >= now.year - 4; y--) y];
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: AppColors.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 12),
+            const Text(
+              '选择年份',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            for (final year in years)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => Navigator.of(sheetContext).pop(year),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+                  decoration: const BoxDecoration(
+                    border: Border(bottom: BorderSide(color: AppColors.lineSoft)),
+                  ),
+                  child: Row(
+                    children: [
+                      Text('$year年', style: const TextStyle(fontSize: 12.5)),
+                      const Spacer(),
+                      if (_month.year == year)
+                        const Icon(
+                          Icons.check_rounded,
+                          size: 16,
+                          color: AppColors.green2,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (picked != null) {
+      setState(() => _month = DateTime(picked, _month.month, 1));
+    }
+  }
+
+  Widget _sheetArrow(IconData icon, VoidCallback? onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.all(4),
         child: Icon(
           icon,
           size: 18,
@@ -403,7 +594,9 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       ),
       SectionHeader(
         title: '逐月消耗',
-        trailing: _hint(_isCurrentYear ? '灰色为未到月份' : ''),
+        trailing: _hint(
+          _isCurrentYear ? '点柱子看明细 · 灰色为未到月份' : '点柱子看明细',
+        ),
       ),
       _yearTrend(report),
       SectionHeader(title: '按月明细', trailing: _hint('消耗 / 实付')),
@@ -493,42 +686,193 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
           children: [
             for (var month = 1; month <= 12; month++)
               Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Container(
-                      height: 6 + 54 * ((byMonth[month]?.expense ?? 0) / safeMax),
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      decoration: BoxDecoration(
-                        color: byMonth[month] == null
-                            ? AppColors.lineSoft
-                            : (_isCurrentYear && month == nowMonth)
-                                ? AppColors.green
-                                : AppColors.greenSoft,
-                        borderRadius: BorderRadius.circular(3),
+                child: GestureDetector(
+                  key: ValueKey('bar-$month'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: byMonth[month] == null
+                      ? null
+                      : () => _showMonthDetail(byMonth[month]!),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Container(
+                        height:
+                            6 + 54 * ((byMonth[month]?.expense ?? 0) / safeMax),
+                        margin: const EdgeInsets.symmetric(horizontal: 3),
+                        decoration: BoxDecoration(
+                          color: byMonth[month] == null
+                              ? AppColors.lineSoft
+                              : (_isCurrentYear && month == nowMonth)
+                                  ? AppColors.green
+                                  : AppColors.greenSoft,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      '$month',
-                      style: TextStyle(
-                        fontSize: 8,
-                        color: byMonth[month] == null
-                            ? const Color(0xFFC9C4BA)
-                            : (_isCurrentYear && month == nowMonth)
-                                ? AppColors.ink
-                                : AppColors.sub,
-                        fontWeight: (_isCurrentYear && month == nowMonth)
-                            ? FontWeight.w700
-                            : FontWeight.w400,
+                      const SizedBox(height: 5),
+                      Text(
+                        '$month',
+                        style: TextStyle(
+                          fontSize: 8,
+                          color: byMonth[month] == null
+                              ? const Color(0xFFC9C4BA)
+                              : (_isCurrentYear && month == nowMonth)
+                                  ? AppColors.ink
+                                  : AppColors.sub,
+                          fontWeight: (_isCurrentYear && month == nowMonth)
+                              ? FontWeight.w700
+                              : FontWeight.w400,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
           ],
         ),
       ),
+    );
+  }
+
+  /// 点柱子弹出的当月明细。
+  Future<void> _showMonthDetail(MonthReport report) async {
+    final kinds = UtilityKind.values
+        .where((kind) => (report.expenseByKind[kind] ?? 0) > 0.005)
+        .toList()
+      ..sort(
+        (a, b) => (report.expenseByKind[b] ?? 0).compareTo(
+          report.expenseByKind[a] ?? 0,
+        ),
+      );
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    '${report.month.month} 月明细',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const Spacer(),
+                  const Text(
+                    '按账期归属',
+                    style: TextStyle(fontSize: 9, color: Color(0xFFA19D96)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _detailMetric('消耗', yuan(report.expense)),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(child: _detailMetric('实付', yuan(report.paid))),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _detailMetric('与上月', _deltaText(report)),
+                  ),
+                ],
+              ),
+              if (kinds.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                for (final kind in kinds)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 7),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: kind.color,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          kind.label,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            color: AppColors.sub,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          yuan(report.expenseByKind[kind] ?? 0),
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.ink,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ] else ...[
+                const SizedBox(height: 12),
+                const Text(
+                  '这个月没有可归属的消耗。',
+                  style: TextStyle(fontSize: 10.5, color: AppColors.sub),
+                ),
+              ],
+              const SizedBox(height: 6),
+              Text(
+                '实付 ${yuan(report.paid)} − 消耗 ${yuan(report.expense)}'
+                ' = ${yuan(report.paid - report.expense)}',
+                style: const TextStyle(
+                  fontSize: 9,
+                  color: Color(0xFFA19D96),
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _deltaText(MonthReport report) {
+    final previous = report.previousExpense;
+    if (previous <= 0) return '—';
+    final diff = (report.expense - previous) / previous * 100;
+    final sign = diff >= 0 ? '+' : '';
+    return '$sign${diff.toStringAsFixed(1)}%';
+  }
+
+  Widget _detailMetric(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 9, color: AppColors.sub)),
+        const SizedBox(height: 3),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: AppColors.ink,
+            ),
+          ),
+        ),
+      ],
     );
   }
 

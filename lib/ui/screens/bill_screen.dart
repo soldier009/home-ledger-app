@@ -478,6 +478,11 @@ class _BillScreenState extends ConsumerState<BillScreen> {
       ref.invalidate(ledgerProvider);
       if (!mounted) return;
       Navigator.of(context).pop();
+    } on DuplicateBillException catch (error) {
+      if (mounted) {
+        _toast('已有同一账期的账单，未重复创建：${error.existingTitle}');
+        setState(() => _saving = false);
+      }
     } catch (error) {
       if (mounted) {
         _toast('保存失败：$error');

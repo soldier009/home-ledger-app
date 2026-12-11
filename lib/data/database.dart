@@ -137,8 +137,22 @@ class AlertLogs extends Table {
   TextColumn get message => text()();
 }
 
-class LedgerData {
-  const LedgerData({
+/// 重复出账：同一账户的新账单账期与已有账单重叠。
+class DuplicateBillException implements Exception {
+  DuplicateBillException(this.existingTitle, this.start, this.end);
+
+  final String existingTitle;
+  final DateTime start;
+  final DateTime end;
+
+  String get rangeText =>
+      '${start.year}/${start.month}/${start.day}–${end.month}/${end.day}';
+
+  @override
+  String toString() => '该账户已有账期重叠的账单「$existingTitle」（$rangeText）';
+}
+
+class LedgerData {  const LedgerData({
     required this.properties,
     required this.accounts,
     required this.snapshots,
@@ -598,6 +612,7 @@ class AppDatabase extends _$AppDatabase {
     return id;
   }
 
+  /// 同一账户已有账期与新账单重叠时抛出，用于阻止重复出账。
   Future<int> addBill({
     required String accountId,
     required String title,
@@ -605,7 +620,22 @@ class AppDatabase extends _$AppDatabase {
     required DateTime periodEnd,
     required double amountDue,
     required DateTime dueDate,
-  }) {
+  }) async {
+    final start = DateTime(periodStart.year, periodStart.month, periodStart.day);
+    final end = DateTime(periodEnd.year, periodEnd.month, periodEnd.day);
+    final existing = await (select(bills)
+          ..where((row) => row.accountId.equals(accountId))
+          ..where((row) => row.deletedAt.isNull()))
+        .get();
+    for (final bill in existing) {
+      final otherStart =
+          DateTime(bill.periodStart.year, bill.periodStart.month, bill.periodStart.day);
+      final otherEnd =
+          DateTime(bill.periodEnd.year, bill.periodEnd.month, bill.periodEnd.day);
+      if (!otherEnd.isBefore(start) && !otherStart.isAfter(end)) {
+        throw DuplicateBillException(bill.title, otherStart, otherEnd);
+      }
+    }
     return into(bills).insert(
       BillsCompanion.insert(
         accountId: accountId,

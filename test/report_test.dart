@@ -72,6 +72,41 @@ void main() {
     await db.close();
   });
 
+  test('同一账户账期重叠的账单会被拒绝，不重叠可创建', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedIfEmpty(db);
+
+    final data = await db.loadAll();
+    final account = data.accounts.firstWhere((a) => a.kind == 'property');
+    final existing =
+        data.bills.firstWhere((bill) => bill.accountId == account.id);
+
+    await expectLater(
+      db.addBill(
+        accountId: account.id,
+        title: '重复物业费',
+        periodStart: existing.periodStart,
+        periodEnd: existing.periodEnd,
+        amountDue: 100,
+        dueDate: existing.dueDate,
+      ),
+      throwsA(isA<DuplicateBillException>()),
+    );
+
+    final nextStart = DateTime(existing.periodEnd.year + 1, 1, 1);
+    final id = await db.addBill(
+      accountId: account.id,
+      title: '次年物业费',
+      periodStart: nextStart,
+      periodEnd: DateTime(nextStart.year, 12, 31),
+      amountDue: 100,
+      dueDate: nextStart,
+    );
+    expect(id, greaterThan(0));
+
+    await db.close();
+  });
+
   testWidgets('报表页在常见手机尺寸下不溢出', (tester) async {
     for (final width in [360.0, 390.0, 430.0]) {
       tester.view.physicalSize = Size(width * 3, 844 * 3);
@@ -95,10 +130,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
+      // 点期间可直接选月份
+      await tester.tap(find.byKey(const ValueKey('report-period')));
+      await tester.pumpAndSettle();
+      expect(find.text('选择月份'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('pick-month-1')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
       // 切到年度视图，12 个月柱状与按月明细也不能溢出
       await tester.tap(find.text('年'));
       await tester.pumpAndSettle();
       expect(find.text('按月明细'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // 点柱子弹当月明细
+      await tester.ensureVisible(find.byKey(const ValueKey('bar-1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('bar-1')));
+      await tester.pumpAndSettle();
+      expect(find.text('1 月明细'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await db.close();
