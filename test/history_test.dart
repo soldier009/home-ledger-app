@@ -142,6 +142,17 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('本月'), findsOneWidget);
 
+      final firstName = (await db.loadAll()).properties.first.name;
+      await tester.tap(find.byKey(const ValueKey('history-property')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('选择房产'), findsOneWidget);
+
+      await tester.tap(find.text(firstName).last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text(firstName), findsOneWidget);
+
       await db.close();
     }
     tester.view.reset();

@@ -21,6 +21,7 @@ class _Record {
     required this.subtitle,
     required this.amount,
     required this.kind,
+    required this.propertyId,
     this.note,
     this.periodStart,
     this.periodEnd,
@@ -34,6 +35,9 @@ class _Record {
   final String subtitle;
   final double amount;
   final UtilityKind kind;
+
+  /// 记录所属房产，用于按房产筛选。
+  final String propertyId;
   final String? note;
 
   /// 仅账单有账期。
@@ -55,6 +59,7 @@ class HistoryScreen extends ConsumerStatefulWidget {
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   int _filter = 0;
   int _range = 0;
+  String _propertyId = '';
 
   static const _filters = ['全部', '充值', '缴费', '账单', '余额', '抄表'];
   static const _ranges = ['全部时间', '本月', '近三月', '今年'];
@@ -62,13 +67,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final ledger = ref.watch(ledgerProvider);
+    final properties = ledger.valueOrNull?.properties ?? const <PropertyRow>[];
 
     return Scaffold(
       backgroundColor: AppColors.paper,
       body: SafeArea(
         child: Column(
           children: [
-            _topBar(),
+            _topBar(properties),
             Expanded(
               child: ledger.when(
                 loading: () => const Center(
@@ -81,15 +87,18 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   ),
                 ),
                 data: (data) {
+                  final propertyId =
+                      _propertyExists(data.properties) ? _propertyId : '';
                   final records = _records(data)
-                      .where((record) => _matches(record) && _inRange(record.date))
+                      .where((record) =>
+                          _matches(record, propertyId) && _inRange(record.date))
                       .toList();
                   if (records.isEmpty) {
                     return EmptyPlaceholder(
                       icon: Icons.receipt_long_rounded,
                       title: _filtered ? '没有符合条件的记录' : '还没有记录',
                       subtitle: _filtered
-                          ? '换一个类型或时间段试试。'
+                          ? '换一个类型、房产或时间段试试。'
                           : '在总览里记一笔，或到账单页缴费后就会出现在这里。',
                     );
                   }
@@ -121,9 +130,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     );
   }
 
-  bool get _filtered => _filter != 0 || _range != 0;
+  bool get _filtered => _filter != 0 || _range != 0 || _propertyId.isNotEmpty;
 
-  Widget _topBar() {
+  String _propertyLabel(List<PropertyRow> properties) {
+    if (_propertyId.isEmpty) return '全部房产';
+    for (final item in properties) {
+      if (item.id == _propertyId) return item.name;
+    }
+    return '全部房产';
+  }
+
+  Widget _topBar(List<PropertyRow> properties) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -144,44 +161,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
               ),
               const Spacer(),
-              GestureDetector(
+              _propertyButton(properties),
+              const SizedBox(width: 5),
+              _pill(
                 key: const ValueKey('history-range'),
+                label: _ranges[_range],
+                active: _range != 0,
                 onTap: _pickRange,
-                behavior: HitTestBehavior.opaque,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: _range == 0 ? AppColors.card : AppColors.greenSoft,
-                    borderRadius: BorderRadius.circular(99),
-                    border: Border.all(
-                      color: _range == 0 ? AppColors.line : AppColors.greenSoft,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        _ranges[_range],
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w600,
-                          color: _range == 0
-                              ? const Color(0xFF5F5C57)
-                              : AppColors.green2,
-                        ),
-                      ),
-                      const SizedBox(width: 2),
-                      Icon(
-                        Icons.expand_more_rounded,
-                        size: 13,
-                        color: _range == 0
-                            ? const Color(0xFF9C978F)
-                            : AppColors.green2,
-                      ),
-                    ],
-                  ),
-                ),
               ),
             ],
           ),
@@ -199,6 +185,125 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         ),
       ],
     );
+  }
+
+  Widget _pill({
+    required String label,
+    required bool active,
+    required VoidCallback onTap,
+    Key? key,
+  }) {
+    return GestureDetector(
+      key: key,
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        decoration: BoxDecoration(
+          color: active ? AppColors.greenSoft : AppColors.card,
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(
+            color: active ? AppColors.greenSoft : AppColors.line,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 72),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w600,
+                  color: active ? AppColors.green2 : const Color(0xFF5F5C57),
+                ),
+              ),
+            ),
+            const SizedBox(width: 2),
+            Icon(
+              Icons.expand_more_rounded,
+              size: 13,
+              color: active ? AppColors.green2 : const Color(0xFF9C978F),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  bool _propertyExists(List<PropertyRow> properties) =>
+      properties.any((item) => item.id == _propertyId);
+
+  Widget _propertyButton(List<PropertyRow> properties) {
+    return _pill(
+      key: const ValueKey('history-property'),
+      label: _propertyLabel(properties),
+      active: _propertyExists(properties),
+      onTap: () => _pickProperty(properties),
+    );
+  }
+
+  Future<void> _pickProperty(List<PropertyRow> properties) async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 12),
+            const Text(
+              '选择房产',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            for (final option in [
+              const (id: '', name: '全部房产'),
+              for (final item in properties) (id: item.id, name: item.name),
+            ])
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => Navigator.of(sheetContext).pop(option.id),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+                  decoration: const BoxDecoration(
+                    border: Border(bottom: BorderSide(color: AppColors.lineSoft)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          option.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12.5),
+                        ),
+                      ),
+                      if (_propertyId == option.id)
+                        const Icon(
+                          Icons.check_rounded,
+                          size: 16,
+                          color: AppColors.green2,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (picked != null && picked != _propertyId) {
+      setState(() => _propertyId = picked);
+    }
   }
 
   Widget _filterChip(int index) {
@@ -284,7 +389,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     };
   }
 
-  bool _matches(_Record record) {
+  bool _matches(_Record record, String propertyId) {
+    if (propertyId.isNotEmpty && record.propertyId != propertyId) return false;
     return switch (_filter) {
       1 => record.type == _RecordType.recharge,
       2 => record.type == _RecordType.billPayment,
@@ -311,6 +417,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           subtitle: '余额快照',
           amount: snapshot.balance,
           kind: utilityKindFromId(account.kind),
+          propertyId: account.propertyId,
           note: snapshot.note,
         ),
       );
@@ -336,6 +443,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               '${account.name} · ${payment.type == 'recharge' ? '充值' : '缴账单'}',
           amount: payment.amount,
           kind: utilityKindFromId(account.kind),
+          propertyId: account.propertyId,
           note: payment.note,
         ),
       );
@@ -354,6 +462,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               '${account.name} · 账期 ${mmdd(bill.periodStart)}–${mmdd(bill.periodEnd)}',
           amount: bill.amountDue,
           kind: utilityKindFromId(account.kind),
+          propertyId: account.propertyId,
           periodStart: LedgerCalc.dateOnly(bill.periodStart),
           periodEnd: LedgerCalc.dateOnly(bill.periodEnd),
         ),
@@ -373,6 +482,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           subtitle: '累计读数',
           amount: reading.cumulative,
           kind: kind,
+          propertyId: reading.propertyId,
           note: reading.note,
           amountText:
               '${reading.cumulative.toStringAsFixed(1)}${kind.unit.isEmpty ? '' : ' ${kind.unit}'}',
