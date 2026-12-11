@@ -190,6 +190,54 @@ class ProfileScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 7),
         AppCard(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          onTap: () => _clearRecords(context, ref, data),
+          child: Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: AppColors.redSoft,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(
+                  Icons.delete_sweep_rounded,
+                  size: 16,
+                  color: AppColors.red,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '清空记账数据',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      '删除全部余额、充值、账单与抄表记录，房产和账户保留',
+                      style: TextStyle(fontSize: 9, color: AppColors.sub),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: Color(0xFFC9C4BA),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 7),
+        AppCard(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
@@ -373,6 +421,72 @@ class ProfileScreen extends ConsumerWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('已复制 $kilobytes KB 数据到剪贴板')),
     );
+  }
+
+  Future<void> _clearRecords(
+    BuildContext context,
+    WidgetRef ref,
+    LedgerData data,
+  ) async {
+    final total = data.snapshots.length +
+        data.payments.length +
+        data.bills.length +
+        data.readings.length;
+    if (total == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('现在没有可清空的记录')),
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          '清空记账数据？',
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+        ),
+        content: Text(
+          '将删除 $total 条余额、充值、账单与抄表记录，房产和账户保持不变。\n\n'
+          '如果已经开启云同步，清空后请再点一次「立即同步」，'
+          '其他设备才会一起清空。此操作不可撤销。',
+          style: const TextStyle(fontSize: 11, height: 1.7, color: AppColors.sub),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text(
+              '确认清空',
+              style: TextStyle(
+                color: AppColors.red,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      final removed = await ref.read(databaseProvider).clearLedgerRecords();
+      ref.invalidate(ledgerProvider);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('已清空 $removed 条记录')),
+      );
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('清空失败：$error')),
+      );
+    }
   }
 }
 

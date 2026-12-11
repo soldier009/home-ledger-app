@@ -570,9 +570,123 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  /// 清空全部记账数据（余额快照、充值、账单、分摊、抄表），保留房产与账户。
+  /// 全部走软删除，同步到其他设备时才会一并清除，不会“复活”。
+  Future<int> clearLedgerRecords() async {
+    var removed = 0;
+
+    Future<void> clearSnapshots() async {
+      final rows = await (select(balanceSnapshots)
+            ..where((t) => t.deletedAt.isNull()))
+          .get();
+      if (rows.isEmpty) return;
+      final stamp = _nextStamp(
+        rows.fold<int>(0, (max, row) {
+          final value = row.updatedAt ?? 0;
+          return value > max ? value : max;
+        }),
+      );
+      await (update(balanceSnapshots)..where((t) => t.deletedAt.isNull()))
+          .write(
+        BalanceSnapshotsCompanion(
+          deletedAt: Value(stamp),
+          updatedAt: Value(stamp),
+        ),
+      );
+      removed += rows.length;
+    }
+
+    Future<void> clearPayments() async {
+      final rows =
+          await (select(payments)..where((t) => t.deletedAt.isNull())).get();
+      if (rows.isEmpty) return;
+      final stamp = _nextStamp(
+        rows.fold<int>(0, (max, row) {
+          final value = row.updatedAt ?? 0;
+          return value > max ? value : max;
+        }),
+      );
+      await (update(payments)..where((t) => t.deletedAt.isNull())).write(
+        PaymentsCompanion(
+          deletedAt: Value(stamp),
+          updatedAt: Value(stamp),
+        ),
+      );
+      removed += rows.length;
+    }
+
+    Future<void> clearAllocations() async {
+      final rows = await (select(paymentAllocations)
+            ..where((t) => t.deletedAt.isNull()))
+          .get();
+      if (rows.isEmpty) return;
+      final stamp = _nextStamp(
+        rows.fold<int>(0, (max, row) {
+          final value = row.updatedAt ?? 0;
+          return value > max ? value : max;
+        }),
+      );
+      await (update(paymentAllocations)..where((t) => t.deletedAt.isNull()))
+          .write(
+        PaymentAllocationsCompanion(
+          deletedAt: Value(stamp),
+          updatedAt: Value(stamp),
+        ),
+      );
+      removed += rows.length;
+    }
+
+    Future<void> clearBills() async {
+      final rows =
+          await (select(bills)..where((t) => t.deletedAt.isNull())).get();
+      if (rows.isEmpty) return;
+      final stamp = _nextStamp(
+        rows.fold<int>(0, (max, row) {
+          final value = row.updatedAt ?? 0;
+          return value > max ? value : max;
+        }),
+      );
+      await (update(bills)..where((t) => t.deletedAt.isNull())).write(
+        BillsCompanion(
+          deletedAt: Value(stamp),
+          updatedAt: Value(stamp),
+        ),
+      );
+      removed += rows.length;
+    }
+
+    Future<void> clearReadings() async {
+      final rows =
+          await (select(readings)..where((t) => t.deletedAt.isNull())).get();
+      if (rows.isEmpty) return;
+      final stamp = _nextStamp(
+        rows.fold<int>(0, (max, row) {
+          final value = row.updatedAt ?? 0;
+          return value > max ? value : max;
+        }),
+      );
+      await (update(readings)..where((t) => t.deletedAt.isNull())).write(
+        ReadingsCompanion(
+          deletedAt: Value(stamp),
+          updatedAt: Value(stamp),
+        ),
+      );
+      removed += rows.length;
+    }
+
+    await transaction(() async {
+      await clearSnapshots();
+      await clearPayments();
+      await clearBills();
+      await clearAllocations();
+      await clearReadings();
+    });
+
+    return removed;
+  }
+
   Future<int> addReading({
-    required String accountId,
-    required String propertyId,
+    required String accountId,    required String propertyId,
     required DateTime date,
     required double cumulative,
     String? note,

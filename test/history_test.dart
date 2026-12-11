@@ -102,6 +102,28 @@ void main() {
     await db.close();
   });
 
+  test('清空记账数据会删掉全部记录但保留房产与账户', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedIfEmpty(db);
+
+    final before = await db.loadAll();
+    expect(before.snapshots, isNotEmpty);
+
+    final removed = await db.clearLedgerRecords();
+    expect(removed, greaterThan(0));
+
+    final after = await db.loadAll();
+    expect(after.snapshots, isEmpty);
+    expect(after.payments, isEmpty);
+    expect(after.bills, isEmpty);
+    expect(after.allocations, isEmpty);
+    expect(after.readings, isEmpty);
+    expect(after.properties.length, before.properties.length);
+    expect(after.accounts.length, before.accounts.length);
+
+    await db.close();
+  });
+
   testWidgets('记录历史页在常见尺寸下不溢出', (tester) async {
     for (final width in [360.0, 390.0]) {
       tester.view.physicalSize = Size(width * 3, 844 * 3);
