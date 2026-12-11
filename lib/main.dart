@@ -1,3 +1,4 @@
+import 'package:cryptography/cryptography.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,6 +14,11 @@ import 'ui/theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // 网页端用浏览器原生 WebCrypto 做 PBKDF2/AES-GCM，比纯 Dart 快一个数量级。
+  // 非浏览器平台 isSupported 恒为 false，保持原有实现。
+  if (BrowserCryptography.isSupported) {
+    Cryptography.instance = BrowserCryptography();
+  }
   final database = AppDatabase();
   await seedIfEmpty(database);
 

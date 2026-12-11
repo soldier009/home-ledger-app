@@ -128,7 +128,7 @@ class BackupCrypto {
     if (password.isEmpty) return plainText;
     final salt = _randomBytes(16);
     final key = await _deriveKey(password, salt, _iterations);
-    final box = await AesGcm.with256bits().encrypt(
+    final box = await Cryptography.instance.aesGcm().encrypt(
       utf8.encode(plainText),
       secretKey: key,
     );
@@ -172,7 +172,9 @@ class BackupCrypto {
       mac: Mac(base64Decode(decoded['mac'] as String)),
     );
     try {
-      final clear = await AesGcm.with256bits().decrypt(box, secretKey: key);
+      final clear = await Cryptography.instance
+          .aesGcm()
+          .decrypt(box, secretKey: key);
       return utf8.decode(clear);
     } catch (_) {
       throw SyncException('备份口令不对，无法解密');
