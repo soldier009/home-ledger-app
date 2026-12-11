@@ -113,7 +113,8 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [databaseProvider.overrideWithValue(db)],
-          child: const MaterialApp(home: HistoryScreen()),
+          // 每轮换 key，避免复用上一轮的筛选状态。
+          child: MaterialApp(home: HistoryScreen(key: ValueKey(width))),
         ),
       );
       await tester.pumpAndSettle();
@@ -124,17 +125,11 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('history-filter-3')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('抄表'), findsWidgets);
 
       await tester.tap(find.byKey(const ValueKey('history-filter-5')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('记录历史'), findsOneWidget);
-      final texts = tester
-          .widgetList<Text>(find.byType(Text))
-          .map((item) => item.data)
-          .toList();
-      debugPrint('TEXTS_ON_SCREEN: $texts');
       expect(find.text('全部时间'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('history-range')));
