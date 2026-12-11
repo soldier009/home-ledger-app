@@ -17,6 +17,7 @@ export default {
     }
 
     const url = new URL(request.url);
+    if (url.pathname === '/debug') return diagnose(request, url, env);
     if (url.pathname !== '/' || !['GET', 'PUT'].includes(request.method)) {
       return errorResponse(404, 'Not found');
     }
@@ -82,6 +83,53 @@ export default {
   },
 };
 
+async function diagnose(request, url, env) {
+  if (request.method !== 'GET') return errorResponse(405, 'Method not allowed');
+  if (!env.SYNC_TOKEN || url.searchParams.get('token') !== env.SYNC_TOKEN) {
+    return errorResponse(401, '同步访问令牌不正确');
+  }
+  if (!env.NUTSTORE_USERNAME || !env.NUTSTORE_PASSWORD) {
+    return errorResponse(500, 'Worker 环境变量尚未配置完整');
+  }
+
+  const username = env.NUTSTORE_USERNAME.trim();
+  const password = env.NUTSTORE_PASSWORD.trim();
+  const auth = `Basic ${base64(`${username}:${password}`)}`;
+
+  const root = await fetch(UPSTREAM, {
+    method: 'PROPFIND',
+    headers: { authorization: auth, depth: '0' },
+  });
+  await root.arrayBuffer();
+
+  const folder = parseFolder(url.searchParams.get('folder') || '家账');
+  let fileStatus = null;
+  if (folder) {
+    const probe = await fetch(
+      `${folder.url}${encodeURIComponent(FILE_NAME)}`,
+      { headers: { authorization: auth } },
+    );
+    await probe.arrayBuffer();
+    fileStatus = probe.status;
+  }
+
+  return jsonResponse({
+    usernameLength: username.length,
+    usernameLooksLikeEmail: username.includes('@'),
+    usernameHadWhitespace: env.NUTSTORE_USERNAME !== username,
+    passwordLength: password.length,
+    passwordHadWhitespace: env.NUTSTORE_PASSWORD !== password,
+    passwordLooksNormal: /^[\w-]+$/.test(password),
+    rootStatus: root.status,
+    fileStatus,
+    hint: root.status === 401
+      ? '坚果云拒绝了这组账号密码'
+      : root.status === 207
+        ? '账号密码正确，问题在路径'
+        : `坚果云返回 HTTP ${root.status}`,
+  });
+}
+
 async function ensureFolders(folder, auth) {
   for (const directoryUrl of folder.parents) {
     const created = await fetch(directoryUrl, {
@@ -133,6 +181,17 @@ async function relay(upstream) {
     headers: {
       ...CORS_HEADERS,
       'content-type': 'application/octet-stream',
+      'cache-control': 'no-store',
+    },
+  });
+}
+
+function jsonResponse(payload) {
+  return new Response(JSON.stringify(payload, null, 2), {
+    status: 200,
+    headers: {
+      ...CORS_HEADERS,
+      'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
     },
   });
