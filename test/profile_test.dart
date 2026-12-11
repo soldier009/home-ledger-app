@@ -83,7 +83,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('配置云端同步'), 240);
+    await tester.ensureVisible(find.text('配置云端同步'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('配置云端同步'));
     await tester.pumpAndSettle();
 
