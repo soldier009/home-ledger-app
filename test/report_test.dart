@@ -118,7 +118,7 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [databaseProvider.overrideWithValue(db)],
-          child: const MaterialApp(home: ReportScreen()),
+          child: MaterialApp(home: ReportScreen(key: ValueKey(width))),
         ),
       );
       await tester.pumpAndSettle();
