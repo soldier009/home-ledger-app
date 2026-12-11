@@ -35,13 +35,21 @@ export default {
       if (length > MAX_BODY_BYTES) return errorResponse(413, '备份文件过大');
     }
 
-    const auth = `Basic ${base64(`${env.NUTSTORE_USERNAME}:${env.NUTSTORE_PASSWORD}`)}`;
+    const username = env.NUTSTORE_USERNAME.trim();
+    const password = env.NUTSTORE_PASSWORD.trim();
+    const auth = `Basic ${base64(`${username}:${password}`)}`;
     const fileUrl = `${folder.url}${encodeURIComponent(FILE_NAME)}`;
 
     if (request.method === 'GET') {
-      const upstream = await fetch(fileUrl, {
+      let upstream = await fetch(fileUrl, {
         headers: { authorization: auth },
       });
+      // 目录尚未创建时部分 WebDAV 服务返回 403/409：建目录后重试一次。
+      if (upstream.status === 403 || upstream.status === 409) {
+        const created = await ensureFolders(folder, auth);
+        if (created) return created;
+        upstream = await fetch(fileUrl, { headers: { authorization: auth } });
+      }
       return relay(upstream);
     }
 
@@ -57,17 +65,9 @@ export default {
       body,
     });
 
-    if (upstream.status === 409) {
-      for (const directoryUrl of folder.parents) {
-        const created = await fetch(directoryUrl, {
-          method: 'MKCOL',
-          headers: { authorization: auth },
-        });
-        await created.arrayBuffer();
-        if (!created.ok && created.status !== 405) {
-          return errorResponse(502, `坚果云建目录失败：HTTP ${created.status}`);
-        }
-      }
+    if (upstream.status === 403 || upstream.status === 409) {
+      const created = await ensureFolders(folder, auth);
+      if (created) return created;
       upstream = await fetch(fileUrl, {
         method: 'PUT',
         headers: {
@@ -81,6 +81,23 @@ export default {
     return relay(upstream);
   },
 };
+
+async function ensureFolders(folder, auth) {
+  for (const directoryUrl of folder.parents) {
+    const created = await fetch(directoryUrl, {
+      method: 'MKCOL',
+      headers: { authorization: auth },
+    });
+    await created.arrayBuffer();
+    if (created.status === 401) {
+      return errorResponse(401, '坚果云账号或应用密码不正确（HTTP 401）');
+    }
+    if (!created.ok && created.status !== 405) {
+      return errorResponse(502, `坚果云建目录失败：HTTP ${created.status}`);
+    }
+  }
+  return null;
+}
 
 function parseFolder(raw) {
   const parts = raw.trim().split('/').map((part) => part.trim()).filter(Boolean);
@@ -101,9 +118,14 @@ function parseFolder(raw) {
 async function relay(upstream) {
   const body = await upstream.arrayBuffer();
   if (!upstream.ok && upstream.status !== 404) {
-    const message = upstream.status === 401 || upstream.status === 403
-      ? '坚果云账号或应用密码不正确'
-      : `坚果云返回 HTTP ${upstream.status}`;
+    let message;
+    if (upstream.status === 401) {
+      message = '坚果云账号或应用密码不正确（HTTP 401）';
+    } else if (upstream.status === 403) {
+      message = '坚果云拒绝访问该路径（HTTP 403），请确认备份目录可写';
+    } else {
+      message = `坚果云返回 HTTP ${upstream.status}`;
+    }
     return errorResponse(upstream.status, message);
   }
   return new Response(body.byteLength === 0 ? null : body, {
