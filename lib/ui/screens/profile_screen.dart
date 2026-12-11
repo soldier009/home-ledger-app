@@ -536,6 +536,7 @@ class _CloudBackupSectionState extends ConsumerState<_CloudBackupSection> {
   SyncConfig? _config;
   DateTime? _lastSync;
   bool _busy = false;
+  String? _busyStep;
 
   @override
   void initState() {
@@ -584,7 +585,9 @@ class _CloudBackupSectionState extends ConsumerState<_CloudBackupSection> {
               _tile(
                 icon: Icons.sync_rounded,
                 title: '立即同步',
-                subtitle: configured ? '合并本机与云端的记录' : '先配置网盘再同步',
+                subtitle: _busy
+                    ? (_busyStep ?? '正在同步…')
+                    : (configured ? '合并本机与云端的记录' : '先配置网盘再同步'),
                 onTap: _sync,
               ),
               _tile(
@@ -716,9 +719,16 @@ class _CloudBackupSectionState extends ConsumerState<_CloudBackupSection> {
       await _editConfig();
       return;
     }
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _busyStep = '正在读取云端…';
+    });
     try {
-      final result = await SyncService(db: ref.read(databaseProvider)).sync();
+      final result = await SyncService(db: ref.read(databaseProvider)).sync(
+        onStep: (step) {
+          if (mounted) setState(() => _busyStep = step);
+        },
+      );
       final last = await _store.lastSyncAt();
       if (!mounted) return;
       setState(() => _lastSync = last);
@@ -732,7 +742,12 @@ class _CloudBackupSectionState extends ConsumerState<_CloudBackupSection> {
       if (!mounted) return;
       _toast('同步失败：$error');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _busyStep = null;
+        });
+      }
     }
   }
 

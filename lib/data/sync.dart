@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:async';
 import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
@@ -255,10 +256,14 @@ class WebDavClient {
   /// 云端没有文件时返回 null。
   Future<String?> download() async {
     try {
-      final response = await _client.get(_fileUri, headers: _auth);
+      final response = await _client
+          .get(_fileUri, headers: _auth)
+          .timeout(const Duration(seconds: 45));
       if (response.statusCode == 404) return null;
       _check(response, '下载');
       return utf8.decode(response.bodyBytes);
+    } on TimeoutException {
+      throw SyncException('读取云端超时，请检查网络后重试');
     } on http.ClientException {
       throw SyncException(_connectionMessage);
     }
@@ -266,21 +271,27 @@ class WebDavClient {
 
   Future<void> upload(String content) async {
     try {
-      var response = await _client.put(
-        _fileUri,
-        headers: {..._auth, 'content-type': 'application/octet-stream'},
-        body: utf8.encode(content),
-      );
+      var response = await _client
+          .put(
+            _fileUri,
+            headers: {..._auth, 'content-type': 'application/octet-stream'},
+            body: utf8.encode(content),
+          )
+          .timeout(const Duration(seconds: 60));
       if (response.statusCode == 409 && !_useProxy) {
         // 目录不存在：建一层目录后重试一次；Worker 会自行处理目录。
         await _createFolder();
-        response = await _client.put(
-          _fileUri,
-          headers: {..._auth, 'content-type': 'application/octet-stream'},
-          body: utf8.encode(content),
-        );
+        response = await _client
+            .put(
+              _fileUri,
+              headers: {..._auth, 'content-type': 'application/octet-stream'},
+              body: utf8.encode(content),
+            )
+            .timeout(const Duration(seconds: 60));
       }
       _check(response, '上传');
+    } on TimeoutException {
+      throw SyncException('上传超时，请检查网络后重试');
     } on http.ClientException {
       throw SyncException(_connectionMessage);
     }
@@ -370,15 +381,17 @@ class SyncService {
   Future<DateTime?> lastSyncAt() => _store.lastSyncAt();
 
   /// 拉取云端 → 按 uuid/时间戳合并 → 回传合并结果。
-  Future<SyncResult> sync() async {
+  Future<SyncResult> sync({void Function(String step)? onStep}) async {
     final config = await _store.load();
     _ensureConfigured(config);
     final client = WebDavClient(config, client: httpClient);
 
     var applied = 0;
     var conflicts = 0;
+    onStep?.call('正在读取云端…');
     final remote = await client.download();
     if (remote != null && remote.trim().isNotEmpty) {
+      onStep?.call('正在解密并合并…');
       final payload = await _decode(remote, config);
       _ensureFormat(payload);
       final report = await mergeSyncPayload(db, payload);
@@ -386,8 +399,10 @@ class SyncService {
       conflicts = report.conflicts;
     }
 
+    onStep?.call('正在加密本机数据…');
     final payload = buildSyncPayload(await db.loadSyncData());
     final content = await BackupCrypto.encrypt(jsonEncode(payload), config.secret);
+    onStep?.call('正在上传…');
     await client.upload(content);
     await _store.markSynced();
 
