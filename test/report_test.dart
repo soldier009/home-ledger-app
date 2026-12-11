@@ -130,6 +130,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
+      // 回到消耗费用页签
+      await tester.tap(find.text('消耗费用').first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
       // 点期间可直接选月份
       await tester.tap(find.byKey(const ValueKey('report-period')));
       await tester.pumpAndSettle();
@@ -157,6 +162,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('1 月明细'), findsOneWidget);
       expect(tester.takeException(), isNull);
+
+      // 点遮罩关闭弹窗
+      await tester.tapAt(const Offset(180, 40));
+      await tester.pumpAndSettle();
+      expect(find.text('1 月明细'), findsNothing);
 
       await db.close();
     }
