@@ -67,7 +67,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final ledger = ref.watch(ledgerProvider);
-    final properties = ledger.valueOrNull?.properties ?? const <PropertyRow>[];
+    final properties = switch (ledger) {
+      AsyncData(:final value) => value.properties,
+      _ => const <PropertyRow>[],
+    };
 
     return Scaffold(
       backgroundColor: AppColors.paper,
