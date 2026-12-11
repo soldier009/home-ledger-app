@@ -188,7 +188,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             itemCount: _filters.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 5),
+            separatorBuilder: (_, _) => const SizedBox(width: 5),
             itemBuilder: (_, index) => Center(child: _filterChip(index)),
           ),
         ),
