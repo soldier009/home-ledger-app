@@ -130,6 +130,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.text('记录历史'), findsOneWidget);
+      final texts = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((item) => item.data)
+          .toList();
+      debugPrint('TEXTS_ON_SCREEN: $texts');
       expect(find.text('全部时间'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('history-range')));
