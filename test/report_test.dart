@@ -143,6 +143,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
+      // 月度视图的近 6 个月柱状图也能点开明细
+      final monthlyBar = find.byKey(
+        ValueKey('trend-bar-${DateTime.now().year}-1'),
+      );
+      expect(monthlyBar, findsOneWidget);
+      await tester.tap(monthlyBar);
+      await tester.pumpAndSettle();
+      expect(find.text('1 月明细'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tapAt(const Offset(180, 40));
+      await tester.pumpAndSettle();
+
       // 切到年度视图，12 个月柱状与按月明细也不能溢出
       await tester.tap(find.text('年'));
       await tester.pumpAndSettle();

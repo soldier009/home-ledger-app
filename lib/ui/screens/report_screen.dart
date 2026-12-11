@@ -488,9 +488,11 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
       _kindBars(report.expenseByKind, report.expense, emptyHint: '本月还没有可归属的消耗'),
       SectionHeader(
         title: '近 6 个月',
-        trailing: _hint(_isCurrentMonth ? '本月为截至今日' : ''),
+        trailing: _hint(
+          _isCurrentMonth ? '点柱子看明细 · 本月为截至今日' : '点柱子看明细',
+        ),
       ),
-      _trend(series),
+      _trend(series, data, propertyId),
       const SizedBox(height: 6),
       const Text(
         '消耗费用把区间扣费按天摊到各月：余额快照跨月时按天数折算，账单按账期天数折算，'
@@ -1319,9 +1321,14 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
     );
   }
 
-  Widget _trend(List<MonthExpensePoint> series) {
+  Widget _trend(
+    List<MonthExpensePoint> series,
+    LedgerData data,
+    String? propertyId,
+  ) {
     final maxValue = series.fold<double>(0, (max, p) => math.max(max, p.total));
     final safeMax = maxValue <= 0 ? 1.0 : maxValue;
+    final today = DateTime.now();
 
     return AppCard(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
@@ -1332,43 +1339,57 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
           children: [
             for (final point in series)
               Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Text(
-                      point.total <= 0 ? '—' : yuanZero(point.total),
-                      maxLines: 1,
-                      overflow: TextOverflow.clip,
-                      style: const TextStyle(
-                        fontSize: 8,
-                        color: AppColors.sub,
-                      ),
+                child: GestureDetector(
+                  key: ValueKey(
+                    'trend-bar-${point.month.year}-${point.month.month}',
+                  ),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _showMonthDetail(
+                    LedgerCalc.monthReport(
+                      data,
+                      propertyId,
+                      point.month,
+                      today,
                     ),
-                    const SizedBox(height: 3),
-                    Container(
-                      height: 6 + 46 * (point.total / safeMax),
-                      margin: const EdgeInsets.symmetric(horizontal: 5),
-                      decoration: BoxDecoration(
-                        color: point.month == _month
-                            ? AppColors.green
-                            : AppColors.greenSoft,
-                        borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Text(
+                        point.total <= 0 ? '—' : yuanZero(point.total),
+                        maxLines: 1,
+                        overflow: TextOverflow.clip,
+                        style: const TextStyle(
+                          fontSize: 8,
+                          color: AppColors.sub,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      monthShortCn(point.month),
-                      style: TextStyle(
-                        fontSize: 8.5,
-                        color: point.month == _month
-                            ? AppColors.ink
-                            : AppColors.sub,
-                        fontWeight: point.month == _month
-                            ? FontWeight.w700
-                            : FontWeight.w400,
+                      const SizedBox(height: 3),
+                      Container(
+                        height: 6 + 46 * (point.total / safeMax),
+                        margin: const EdgeInsets.symmetric(horizontal: 5),
+                        decoration: BoxDecoration(
+                          color: point.month == _month
+                              ? AppColors.green
+                              : AppColors.greenSoft,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 5),
+                      Text(
+                        monthShortCn(point.month),
+                        style: TextStyle(
+                          fontSize: 8.5,
+                          color: point.month == _month
+                              ? AppColors.ink
+                              : AppColors.sub,
+                          fontWeight: point.month == _month
+                              ? FontWeight.w700
+                              : FontWeight.w400,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
           ],
