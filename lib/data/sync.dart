@@ -4,7 +4,6 @@ import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -50,20 +49,17 @@ class SyncConfig {
   /// 备份口令；留空则明文上传（界面会提示不安全）。
   final String secret;
 
-  /// 网页版经 Cloudflare Worker 中转，App 仍使用上面的 WebDAV 配置。
+  /// App 与网页版统一经 Cloudflare Worker 中转。
   final String proxyUrl;
   final String proxyToken;
 
-  bool get isConfigured => kIsWeb
-      ? proxyUrl.trim().isNotEmpty && proxyToken.isNotEmpty
-      : server.trim().isNotEmpty &&
-          username.trim().isNotEmpty &&
-          password.isNotEmpty;
+  bool get isConfigured =>
+      proxyUrl.trim().isNotEmpty && proxyToken.isNotEmpty;
 
   String get host {
-    final raw = kIsWeb && proxyUrl.trim().isNotEmpty ? proxyUrl : server;
-    final uri = Uri.tryParse(raw.trim());
-    return uri?.host.isNotEmpty == true ? uri!.host : raw.trim();
+    final raw = proxyUrl.trim();
+    final uri = Uri.tryParse(raw);
+    return uri?.host.isNotEmpty == true ? uri!.host : raw;
   }
 }
 
@@ -214,7 +210,7 @@ class WebDavClient {
   final SyncConfig config;
   final http.Client _client;
 
-  bool get _useProxy => kIsWeb;
+  bool get _useProxy => config.proxyUrl.trim().isNotEmpty;
 
   Map<String, String> get _auth => _useProxy
       ? {'authorization': 'Bearer ${config.proxyToken}'}
@@ -427,11 +423,7 @@ class SyncService {
 
   void _ensureConfigured(SyncConfig config) {
     if (!config.isConfigured) {
-      throw SyncException(
-        kIsWeb
-            ? '请先填写 Cloudflare Worker 地址和同步访问令牌'
-            : '请先填写 WebDAV 服务器、账号和应用密码',
-      );
+      throw SyncException('请先填写 Cloudflare Worker 地址和同步访问令牌');
     }
   }
 

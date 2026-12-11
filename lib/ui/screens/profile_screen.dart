@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -636,7 +635,7 @@ class _ThresholdSheetState extends ConsumerState<_ThresholdSheet> {
   }
 }
 
-/// 云备份与同步：WebDAV 配置、立即同步、从云端覆盖恢复。
+/// 云备份与同步：Worker 配置、立即同步、从云端覆盖恢复。
 class _CloudBackupSection extends ConsumerStatefulWidget {
   const _CloudBackupSection();
 
@@ -688,12 +687,10 @@ class _CloudBackupSectionState extends ConsumerState<_CloudBackupSection> {
             children: [
               _tile(
                 icon: Icons.cloud_outlined,
-                title: configured
-                    ? (kIsWeb ? '修改网页同步配置' : '修改 WebDAV 配置')
-                    : (kIsWeb ? '配置网页同步' : '配置 WebDAV'),
+                title: configured ? '修改同步配置' : '配置云端同步',
                 subtitle: configured
                     ? '${config!.host} · ${config.folder}'
-                    : (kIsWeb ? '填写 Worker 地址和访问令牌' : '还没有配置网盘'),
+                    : '填写 Worker 地址和访问令牌',
                 onTap: _editConfig,
               ),
               _tile(
@@ -701,7 +698,7 @@ class _CloudBackupSectionState extends ConsumerState<_CloudBackupSection> {
                 title: '立即同步',
                 subtitle: _busy
                     ? (_busyStep ?? '正在同步…')
-                    : (configured ? '合并本机与云端的记录' : '先配置网盘再同步'),
+                    : (configured ? '合并本机与云端的记录' : '先配置 Worker 再同步'),
                 onTap: _sync,
               ),
               _tile(
@@ -715,10 +712,8 @@ class _CloudBackupSectionState extends ConsumerState<_CloudBackupSection> {
           ),
         ),
         const SizedBox(height: 6),
-        Text(
-          kIsWeb
-              ? '网页版通过你自己的 Cloudflare Worker 中转；备份内容仍会加密，Worker 只看到密文。'
-              : '坚果云示例：服务器 https://dav.jianguoyun.com/dav/ ，密码填坚果云 App「设置 → 第三方应用管理」生成的应用密码。',
+        const Text(
+          '通过你自己的 Cloudflare Worker 中转；备份内容仍会加密，Worker 只看到密文。',
           style: const TextStyle(
             fontSize: 9,
             color: Color(0xFFA19D96),
@@ -824,7 +819,7 @@ class _CloudBackupSectionState extends ConsumerState<_CloudBackupSection> {
     final config = await _store.load();
     if (!mounted) return;
     setState(() => _config = config);
-    _toast('网盘配置已保存');
+    _toast('同步配置已保存');
   }
 
   Future<void> _sync() async {
@@ -975,30 +970,22 @@ class _SyncConfigSheetState extends State<_SyncConfigSheet> {
               ),
             ),
             const SizedBox(height: 12),
-            Text(
-              kIsWeb ? '网页同步配置' : 'WebDAV 配置',
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+            const Text(
+              '云端同步配置',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 4),
-            Text(
-              kIsWeb
-                  ? 'Worker 地址和同步访问令牌来自你的 Cloudflare 配置，坚果云密码保存在 Worker 中。'
-                  : '备份会加密后存进你自己的网盘，服务器只保存这一个文件。',
-              style: const TextStyle(
+            const Text(
+              'Worker 地址和同步访问令牌来自你的 Cloudflare 配置，坚果云密码保存在 Worker 中。',
+              style: TextStyle(
                 fontSize: 9.5,
                 color: AppColors.sub,
                 height: 1.55,
               ),
             ),
             const SizedBox(height: 12),
-            if (kIsWeb) ...[
-              _field('Worker 地址', _proxyUrl, 'https://xxx.workers.dev'),
-              _field('同步访问令牌', _proxyToken, 'Worker 的 SYNC_TOKEN', obscure: true),
-            ] else ...[
-              _field('服务器地址', _server, 'https://dav.jianguoyun.com/dav/'),
-              _field('账号', _username, '登录邮箱'),
-              _field('应用密码', _password, '网盘生成的第三方应用密码', obscure: true),
-            ],
+            _field('Worker 地址', _proxyUrl, 'https://xxx.workers.dev'),
+            _field('同步访问令牌', _proxyToken, 'Worker 的 SYNC_TOKEN', obscure: true),
             _field('备份目录', _folder, '家账'),
             _field('加密口令', _secret, '建议填写，留空则明文上传', obscure: true),
             const Text(

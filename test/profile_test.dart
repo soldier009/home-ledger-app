@@ -69,4 +69,32 @@ void main() {
     }
     tester.view.reset();
   });
+
+  testWidgets('App 的同步配置与网页版一致', (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+    tester.view.devicePixelRatio = 3;
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedIfEmpty(db);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: const MaterialApp(home: ProfileScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('配置云端同步'), 240);
+    await tester.tap(find.text('配置云端同步'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('云端同步配置'), findsOneWidget);
+    expect(find.text('Worker 地址'), findsOneWidget);
+    expect(find.text('同步访问令牌'), findsOneWidget);
+    expect(find.text('服务器地址'), findsNothing);
+    expect(find.text('应用密码'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    await db.close();
+    tester.view.reset();
+  });
 }

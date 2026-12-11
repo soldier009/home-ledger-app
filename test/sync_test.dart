@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:home_ledger_app/data/database.dart';
 import 'package:home_ledger_app/data/seed.dart';
 import 'package:home_ledger_app/data/sync.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Map<String, dynamic> _wire(Map<String, dynamic> payload) =>
@@ -30,6 +32,45 @@ void main() {
     expect(restored.proxyUrl, 'https://home-ledger.example.workers.dev');
     expect(restored.proxyToken, 'access-token');
     expect(restored.secret, 'secret');
+  });
+
+  test('App 与网页版都通过 Worker 上传', () async {
+    const config = SyncConfig(
+      server: 'https://dav.jianguoyun.com/dav/',
+      username: 'legacy@example.com',
+      password: 'legacy-password',
+      folder: '家账',
+      secret: 'secret',
+      proxyUrl: 'https://home-ledger.example.workers.dev',
+      proxyToken: 'access-token',
+    );
+    late http.BaseRequest captured;
+    final client = WebDavClient(
+      config,
+      client: MockClient((request) async {
+        captured = request;
+        return http.Response('', 200);
+      }),
+    );
+
+    await client.upload('payload');
+
+    expect(config.isConfigured, isTrue);
+    expect(captured.method, 'PUT');
+    expect(captured.url.origin, 'https://home-ledger.example.workers.dev');
+    expect(captured.url.queryParameters['folder'], '家账');
+    expect(captured.headers['authorization'], 'Bearer access-token');
+  });
+
+  test('只有旧 WebDAV 配置时不视为已完成 Worker 配置', () {
+    const config = SyncConfig(
+      server: 'https://dav.jianguoyun.com/dav/',
+      username: 'legacy@example.com',
+      password: 'legacy-password',
+      folder: '家账',
+      secret: 'secret',
+    );
+    expect(config.isConfigured, isFalse);
   });
 
   test('加密往返：同一口令可解密，错误口令失败', () async {
