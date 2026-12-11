@@ -142,6 +142,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               ),
               const Spacer(),
               GestureDetector(
+                key: const ValueKey('history-range'),
                 onTap: _pickRange,
                 behavior: HitTestBehavior.opaque,
                 child: Container(
@@ -199,6 +200,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Widget _filterChip(int index) {
     final selected = _filter == index;
     return GestureDetector(
+      key: ValueKey('history-filter-$index'),
       onTap: () => setState(() => _filter = index),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),

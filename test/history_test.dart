@@ -121,21 +121,26 @@ void main() {
       expect(find.text('记录历史'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.text('账单').first);
+      await tester.tap(find.byKey(const ValueKey('history-filter-3')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expect(find.text('抄表'), findsWidgets);
 
-      await tester.tap(find.text('抄表').first);
+      await tester.tap(find.byKey(const ValueKey('history-filter-5')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expect(find.text('记录历史'), findsOneWidget);
+      expect(find.text('全部时间'), findsOneWidget);
 
-      await tester.tap(find.text('全部时间').first);
+      await tester.tap(find.byKey(const ValueKey('history-range')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expect(find.text('时间范围'), findsOneWidget);
 
       await tester.tap(find.text('本月').last);
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      expect(find.text('本月'), findsOneWidget);
 
       await db.close();
     }
