@@ -146,12 +146,13 @@ void main() {
 
       // 点柱子弹当月明细（柱状图在页面下方，先滚动到可见）
       final bar = find.byKey(const ValueKey('bar-1'));
-      await tester.scrollUntilVisible(
-        bar,
-        160,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pumpAndSettle();
+      var scrolls = 0;
+      while (bar.evaluate().isEmpty && scrolls < 8) {
+        await tester.drag(find.byType(ListView).first, const Offset(0, -260));
+        await tester.pumpAndSettle();
+        scrolls++;
+      }
+      expect(bar, findsOneWidget);
       await tester.tap(bar);
       await tester.pumpAndSettle();
       expect(find.text('1 月明细'), findsOneWidget);
