@@ -1,4 +1,6 @@
 const UPSTREAM = 'https://dav.jianguoyun.com/dav/';
+const APK_URL =
+  'https://github.com/soldier009/home-ledger-app/releases/download/latest/app-release.apk';
 const FILE_NAME = 'home-ledger.json.enc';
 const MAX_BODY_BYTES = 5 * 1024 * 1024;
 
@@ -17,6 +19,7 @@ export default {
     }
 
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/apk/')) return proxyApk();
     if (url.pathname === '/debug') return diagnose(request, url, env);
     if (url.pathname !== '/' || !['GET', 'PUT'].includes(request.method)) {
       return errorResponse(404, 'Not found');
@@ -201,6 +204,22 @@ function errorResponse(status, message) {
   return new Response(JSON.stringify({ error: message }), {
     status,
     headers: { ...CORS_HEADERS, 'content-type': 'application/json; charset=utf-8' },
+  });
+}
+
+async function proxyApk() {
+  const upstream = await fetch(APK_URL, { redirect: 'follow' });
+  if (!upstream.ok || !upstream.body) {
+    return new Response('APK 下载源暂时不可用', { status: upstream.status || 502 });
+  }
+  return new Response(upstream.body, {
+    status: upstream.status,
+    headers: {
+      'content-type': 'application/vnd.android.package-archive',
+      'content-disposition': 'attachment; filename="home-ledger.apk"',
+      'cache-control': 'public, max-age=600',
+      'access-control-allow-origin': '*',
+    },
   });
 }
 
