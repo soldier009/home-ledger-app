@@ -63,6 +63,16 @@ flutter test
 1. **构建 Android APK** → 发布到仓库的 **Releases** 页面（一个持续更新的 `latest` 预发布），下载 `home-ledger-*.apk` 到手机安装即可。同时在 Actions 的 Artifacts 里留一份备份。
 2. **构建 Web 版** → 部署到 **GitHub Pages**，手机/电脑浏览器打开即可使用（适合 iOS 免安装查看）。
 
+### APK 下载地址
+
+每次构建完成后，提供两个下载地址：
+
+- **Cloudflare 加速（国内优先）**：`https://home-ledger.naisyoda.com/apk/home-ledger.apk`
+  由 `cloudflare_worker.js` 的 `/apk/` 路由反代 GitHub `latest`，走 Cloudflare 节点，国内速度更好。
+- **GitHub 原始地址**：`https://github.com/soldier009/home-ledger-app/releases/download/latest/app-release.apk`
+
+两个地址都始终指向最新的 `latest` 预发布。浏览器有缓存时可在链接后加 `?v=<提交号>` 强制刷新。
+
 ### 首次使用需要做两件事
 
 - 在 GitHub 仓库 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。
