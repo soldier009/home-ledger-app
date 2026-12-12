@@ -426,12 +426,12 @@ class AppDatabase extends _$AppDatabase {
         .getSingleOrNull();
     if (row == null) return;
     await transaction(() async {
-      final accountIds = await (select(accounts)
+      final accountRows = await (select(accounts)
             ..where((t) => t.propertyId.equals(id)))
-          .map((t) => t.id)
           .get();
-      for (final accountId in accountIds) {
-        await _softDeleteAccount(accountId);
+      for (final account in accountRows) {
+        await _softDeleteAccount(account.id);
+        await _markAccountDeleted(account);
       }
       final readingRows = await (select(readings)
             ..where((t) => t.propertyId.equals(id) & t.deletedAt.isNull()))
@@ -456,11 +456,15 @@ class AppDatabase extends _$AppDatabase {
     if (row == null) return;
     await transaction(() async {
       await _softDeleteAccount(id);
-      final stamp = _nextStamp(row.updatedAt ?? 0);
-      await (update(accounts)..where((t) => t.id.equals(id))).write(
-        AccountsCompanion(deletedAt: Value(stamp), updatedAt: Value(stamp)),
-      );
+      await _markAccountDeleted(row);
     });
+  }
+
+  Future<void> _markAccountDeleted(AccountRow row) async {
+    final stamp = _nextStamp(row.updatedAt ?? 0);
+    await (update(accounts)..where((t) => t.id.equals(row.id))).write(
+      AccountsCompanion(deletedAt: Value(stamp), updatedAt: Value(stamp)),
+    );
   }
 
   /// 账户下的明细逐条软删除，每条都用各自的新时间戳，保证同步时被判为更新。
