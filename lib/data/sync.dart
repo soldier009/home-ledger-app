@@ -467,6 +467,7 @@ Map<String, dynamic> buildSyncPayload(SyncData data) {
           'role_label': row.roleLabel,
           'archived': row.archived,
           'updated_at': row.updatedAt ?? 0,
+          'deleted_at': row.deletedAt,
         },
     ],
     'accounts': [
@@ -483,6 +484,7 @@ Map<String, dynamic> buildSyncPayload(SyncData data) {
           'parent_account_id': row.parentAccountId,
           'sort_order': row.sortOrder,
           'updated_at': row.updatedAt ?? 0,
+          'deleted_at': row.deletedAt,
         },
     ],
     'snapshots': [
@@ -592,6 +594,7 @@ Future<void> _mergeProperties(
               roleLabel: Value(_text(item['role_label']) ?? '自住'),
               archived: Value(item['archived'] == true),
               updatedAt: Value(remoteUpdated),
+              deletedAt: Value(_intOrNull(item['deleted_at'])),
             ),
           );
       report.applied++;
@@ -606,6 +609,7 @@ Future<void> _mergeProperties(
           roleLabel: Value(_text(item['role_label']) ?? existing.roleLabel),
           archived: Value(item['archived'] == true),
           updatedAt: Value(remoteUpdated),
+          deletedAt: Value(_intOrNull(item['deleted_at'])),
         ),
       );
       report.applied++;
@@ -655,6 +659,7 @@ Future<void> _mergeAccounts(
               parentAccountId: Value(_text(item['parent_account_id'])),
               sortOrder: Value(_int(item['sort_order'])),
               updatedAt: Value(remoteUpdated),
+              deletedAt: Value(_intOrNull(item['deleted_at'])),
             ),
           );
       report.applied++;
@@ -676,6 +681,7 @@ Future<void> _mergeAccounts(
           parentAccountId: Value(_text(item['parent_account_id'])),
           sortOrder: Value(_int(item['sort_order'])),
           updatedAt: Value(remoteUpdated),
+          deletedAt: Value(_intOrNull(item['deleted_at'])),
         ),
       );
       report.applied++;
@@ -1058,6 +1064,7 @@ Future<RestoreReport> restoreFromPayload(
               roleLabel: Value(_text(item['role_label']) ?? '自住'),
               archived: Value(item['archived'] == true),
               updatedAt: Value(_int(item['updated_at'])),
+              deletedAt: Value(_intOrNull(item['deleted_at'])),
             ),
           );
     }
@@ -1081,6 +1088,7 @@ Future<RestoreReport> restoreFromPayload(
               parentAccountId: Value(_text(item['parent_account_id'])),
               sortOrder: Value(_int(item['sort_order'])),
               updatedAt: Value(_int(item['updated_at'])),
+              deletedAt: Value(_intOrNull(item['deleted_at'])),
             ),
           );
     }
@@ -1243,14 +1251,16 @@ bool _propertyDiffers(PropertyRow row, Map<String, dynamic> item) =>
     row.name != (_text(item['name']) ?? row.name) ||
     row.address != _text(item['address']) ||
     row.roleLabel != (_text(item['role_label']) ?? row.roleLabel) ||
-    row.archived != (item['archived'] == true);
+    row.archived != (item['archived'] == true) ||
+    row.deletedAt != _intOrNull(item['deleted_at']);
 
 bool _accountDiffers(AccountRow row, Map<String, dynamic> item) =>
     row.name != (_text(item['name']) ?? row.name) ||
     row.kind != (_text(item['kind']) ?? row.kind) ||
     row.lowBalanceThreshold != _doubleOrNull(item['low_balance_threshold']) ||
     row.accountNo != _text(item['account_no']) ||
-    row.meterNo != _text(item['meter_no']);
+    row.meterNo != _text(item['meter_no']) ||
+    row.deletedAt != _intOrNull(item['deleted_at']);
 
 bool _snapshotDiffers(SnapshotRow row, Map<String, dynamic> item) =>
     row.accountId != _text(item['account_id']) ||

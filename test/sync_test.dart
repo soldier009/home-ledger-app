@@ -84,6 +84,52 @@ void main() {
     );
   });
 
+  test('删除房产会连带删除账户与记录，并同步到另一端', () async {
+    final source = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedIfEmpty(source);
+    final target = AppDatabase.forTesting(NativeDatabase.memory());
+    await mergeSyncPayload(
+      target,
+      _wire(buildSyncPayload(await source.loadSyncData())),
+    );
+
+    expect((await source.loadAll()).properties.length, 3);
+
+    await source.deleteProperty('p2');
+
+    final after = await source.loadAll();
+    expect(after.properties.any((p) => p.id == 'p2'), isFalse);
+    expect(after.accounts.any((a) => a.propertyId == 'p2'), isFalse);
+    expect(after.snapshots.any((s) => s.accountId == 'a6'), isFalse);
+
+    await mergeSyncPayload(
+      target,
+      _wire(buildSyncPayload(await source.loadSyncData())),
+    );
+    final remote = await target.loadAll();
+    expect(remote.properties.any((p) => p.id == 'p2'), isFalse);
+    expect(remote.accounts.any((a) => a.propertyId == 'p2'), isFalse);
+    expect(remote.snapshots.any((s) => s.accountId == 'a6'), isFalse);
+
+    await source.close();
+    await target.close();
+  });
+
+  test('删除账户只影响该账户', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedIfEmpty(db);
+
+    await db.deleteAccount('a6');
+
+    final data = await db.loadAll();
+    expect(data.accounts.any((a) => a.id == 'a6'), isFalse);
+    expect(data.accounts.any((a) => a.id == 'a7'), isTrue);
+    expect(data.snapshots.any((s) => s.accountId == 'a6'), isFalse);
+    expect(data.snapshots.any((s) => s.accountId == 'a7'), isTrue);
+
+    await db.close();
+  });
+
   test('加密往返：同一口令可解密，错误口令失败', () async {
     const plain = '{"format":"home-ledger-sync"}';
     final encrypted = await BackupCrypto.encrypt(plain, 'pass-123');

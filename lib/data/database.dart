@@ -33,6 +33,7 @@ class Properties extends Table {
   TextColumn get roleLabel => text().withDefault(const Constant('自住'))();
   BoolColumn get archived => boolean().withDefault(const Constant(false))();
   IntColumn get updatedAt => integer().nullable().clientDefault(nowMillis)();
+  IntColumn get deletedAt => integer().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -51,6 +52,7 @@ class Accounts extends Table {
   TextColumn get parentAccountId => text().nullable()();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
   IntColumn get updatedAt => integer().nullable().clientDefault(nowMillis)();
+  IntColumn get deletedAt => integer().nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -231,7 +233,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -282,12 +284,20 @@ class AppDatabase extends _$AppDatabase {
               );
             }
           }
+          if (from < 3) {
+            await m.addColumn(properties, properties.deletedAt);
+            await m.addColumn(accounts, accounts.deletedAt);
+          }
         },
       );
 
   Future<LedgerData> loadAll() async {
-    final propertyRows = await select(properties).get();
-    final accountRows = await select(accounts).get();
+    final propertyRows = await (select(properties)
+          ..where((t) => t.deletedAt.isNull()))
+        .get();
+    final accountRows = await (select(accounts)
+          ..where((t) => t.deletedAt.isNull()))
+        .get();
     final snapshotRows = await (select(balanceSnapshots)
           ..where((t) => t.deletedAt.isNull())
           ..orderBy([(t) => OrderingTerm(expression: t.date)]))
@@ -408,6 +418,113 @@ class AppDatabase extends _$AppDatabase {
         updatedAt: Value(nowMillis()),
       ),
     );
+  }
+
+  /// 软删除房产：名下账户与它们的记录一并标记删除，同步后其他设备也会消失。
+  Future<void> deleteProperty(String id) async {
+    final row = await (select(properties)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) return;
+    await transaction(() async {
+      final accountIds = await (select(accounts)
+            ..where((t) => t.propertyId.equals(id)))
+          .map((t) => t.id)
+          .get();
+      for (final accountId in accountIds) {
+        await _softDeleteAccount(accountId);
+      }
+      final readingRows = await (select(readings)
+            ..where((t) => t.propertyId.equals(id) & t.deletedAt.isNull()))
+          .get();
+      for (final reading in readingRows) {
+        final stamp = _nextStamp(reading.updatedAt ?? 0);
+        await (update(readings)..where((t) => t.id.equals(reading.id))).write(
+          ReadingsCompanion(deletedAt: Value(stamp), updatedAt: Value(stamp)),
+        );
+      }
+      final stamp = _nextStamp(row.updatedAt ?? 0);
+      await (update(properties)..where((t) => t.id.equals(id))).write(
+        PropertiesCompanion(deletedAt: Value(stamp), updatedAt: Value(stamp)),
+      );
+    });
+  }
+
+  /// 软删除账户：余额、充值（含分摊）、账单与抄表一起删除。
+  Future<void> deleteAccount(String id) async {
+    final row = await (select(accounts)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    if (row == null) return;
+    await transaction(() async {
+      await _softDeleteAccount(id);
+      final stamp = _nextStamp(row.updatedAt ?? 0);
+      await (update(accounts)..where((t) => t.id.equals(id))).write(
+        AccountsCompanion(deletedAt: Value(stamp), updatedAt: Value(stamp)),
+      );
+    });
+  }
+
+  /// 账户下的明细逐条软删除，每条都用各自的新时间戳，保证同步时被判为更新。
+  Future<void> _softDeleteAccount(String accountId) async {
+    final paymentRows = await (select(payments)
+          ..where((t) => t.accountId.equals(accountId) & t.deletedAt.isNull()))
+        .get();
+    final paymentIds = [for (final row in paymentRows) row.id];
+    if (paymentIds.isNotEmpty) {
+      final allocationRows = await (select(paymentAllocations)
+            ..where(
+              (t) => t.paymentId.isIn(paymentIds) & t.deletedAt.isNull(),
+            ))
+          .get();
+      for (final row in allocationRows) {
+        final stamp = _nextStamp(row.updatedAt ?? 0);
+        await (update(paymentAllocations)..where((t) => t.id.equals(row.id)))
+            .write(
+          PaymentAllocationsCompanion(
+            deletedAt: Value(stamp),
+            updatedAt: Value(stamp),
+          ),
+        );
+      }
+    }
+    for (final row in paymentRows) {
+      final stamp = _nextStamp(row.updatedAt ?? 0);
+      await (update(payments)..where((t) => t.id.equals(row.id))).write(
+        PaymentsCompanion(deletedAt: Value(stamp), updatedAt: Value(stamp)),
+      );
+    }
+
+    final snapshotRows = await (select(balanceSnapshots)
+          ..where((t) => t.accountId.equals(accountId) & t.deletedAt.isNull()))
+        .get();
+    for (final row in snapshotRows) {
+      final stamp = _nextStamp(row.updatedAt ?? 0);
+      await (update(balanceSnapshots)..where((t) => t.id.equals(row.id))).write(
+        BalanceSnapshotsCompanion(
+          deletedAt: Value(stamp),
+          updatedAt: Value(stamp),
+        ),
+      );
+    }
+
+    final billRows = await (select(bills)
+          ..where((t) => t.accountId.equals(accountId) & t.deletedAt.isNull()))
+        .get();
+    for (final row in billRows) {
+      final stamp = _nextStamp(row.updatedAt ?? 0);
+      await (update(bills)..where((t) => t.id.equals(row.id))).write(
+        BillsCompanion(deletedAt: Value(stamp), updatedAt: Value(stamp)),
+      );
+    }
+
+    final readingRows = await (select(readings)
+          ..where((t) => t.accountId.equals(accountId) & t.deletedAt.isNull()))
+        .get();
+    for (final row in readingRows) {
+      final stamp = _nextStamp(row.updatedAt ?? 0);
+      await (update(readings)..where((t) => t.id.equals(row.id))).write(
+        ReadingsCompanion(deletedAt: Value(stamp), updatedAt: Value(stamp)),
+      );
+    }
   }
 
   Future<void> updateAccount({

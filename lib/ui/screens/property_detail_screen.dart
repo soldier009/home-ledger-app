@@ -179,6 +179,54 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
                   height: 1.6,
                 ),
               ),
+              const SizedBox(height: 18),
+              AppCard(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                onTap: () => _deleteProperty(data, property),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: AppColors.redSoft,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Icon(
+                        Icons.delete_outline_rounded,
+                        size: 16,
+                        color: AppColors.red,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '删除房产',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.ink,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            '连同名下账户与全部记录一起删除，不可撤销',
+                            style: TextStyle(fontSize: 9, color: AppColors.sub),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: Color(0xFFC9C4BA),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -431,6 +479,65 @@ class _PropertyDetailScreenState extends ConsumerState<PropertyDetailScreen> {
       builder: (_) => PropertyFormSheet(property: property),
     );
     if (changed == true) ref.invalidate(ledgerProvider);
+  }
+
+  Future<void> _deleteProperty(LedgerData data, PropertyRow property) async {
+    final accountIds = {
+      for (final account in data.accounts)
+        if (account.propertyId == property.id) account.id,
+    };
+    final accountCount = accountIds.length;
+    final recordCount =
+        data.snapshots.where((r) => accountIds.contains(r.accountId)).length +
+            data.payments.where((r) => accountIds.contains(r.accountId)).length +
+            data.bills.where((r) => accountIds.contains(r.accountId)).length +
+            data.readings
+                .where(
+                  (r) =>
+                      accountIds.contains(r.accountId) ||
+                      r.propertyId == property.id,
+                )
+                .length;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.card,
+        title: const Text('删除房产？', style: TextStyle(fontSize: 15)),
+        content: Text(
+          '将删除「${property.name}」以及名下 $accountCount 个账户、'
+          '$recordCount 条记录。\n\n'
+          '如果已经开启云同步，删除后请再点一次「立即同步」，'
+          '其他设备才会一起删除。此操作不可撤销。',
+          style: const TextStyle(fontSize: 11.5, height: 1.7, color: AppColors.sub),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text(
+              '删除',
+              style: TextStyle(
+                color: AppColors.red,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    await ref.read(databaseProvider).deleteProperty(property.id);
+    if (!mounted) return;
+    ref.invalidate(ledgerProvider);
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    navigator.pop();
+    messenger.showSnackBar(const SnackBar(content: Text('房产已删除')));
   }
 
   Future<void> _openCreateAccount() async {
@@ -851,6 +958,16 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
               ),
             ],
           ),
+          const SizedBox(height: 4),
+          Center(
+            child: TextButton(
+              onPressed: _saving ? null : _delete,
+              child: const Text(
+                '删除账户',
+                style: TextStyle(fontSize: 11, color: AppColors.red),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -923,6 +1040,51 @@ class _AccountSheetState extends ConsumerState<_AccountSheet> {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('保存失败：$error')));
+      setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _delete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AppColors.card,
+        title: const Text('删除账户？', style: TextStyle(fontSize: 15)),
+        content: const Text(
+          '该账户的余额、充值、账单与抄表记录会一起删除。\n\n'
+          '如果已经开启云同步，删除后请再点一次「立即同步」，'
+          '其他设备才会一起删除。此操作不可撤销。',
+          style: TextStyle(fontSize: 11.5, height: 1.7),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('取消'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text(
+              '删除',
+              style: TextStyle(
+                color: AppColors.red,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _saving = true);
+    try {
+      await ref.read(databaseProvider).deleteAccount(widget.account.id);
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('删除失败：$error')));
       setState(() => _saving = false);
     }
   }
