@@ -77,6 +77,17 @@ class $PropertiesTable extends Properties
     requiredDuringInsert: false,
     clientDefault: nowMillis,
   );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -85,6 +96,7 @@ class $PropertiesTable extends Properties
     roleLabel,
     archived,
     updatedAt,
+    deletedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -135,6 +147,12 @@ class $PropertiesTable extends Properties
         updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
       );
     }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -168,6 +186,10 @@ class $PropertiesTable extends Properties
         DriftSqlType.int,
         data['${effectivePrefix}updated_at'],
       ),
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
     );
   }
 
@@ -184,6 +206,7 @@ class PropertyRow extends DataClass implements Insertable<PropertyRow> {
   final String roleLabel;
   final bool archived;
   final int? updatedAt;
+  final int? deletedAt;
   const PropertyRow({
     required this.id,
     required this.name,
@@ -191,6 +214,7 @@ class PropertyRow extends DataClass implements Insertable<PropertyRow> {
     required this.roleLabel,
     required this.archived,
     this.updatedAt,
+    this.deletedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -204,6 +228,9 @@ class PropertyRow extends DataClass implements Insertable<PropertyRow> {
     map['archived'] = Variable<bool>(archived);
     if (!nullToAbsent || updatedAt != null) {
       map['updated_at'] = Variable<int>(updatedAt);
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
     }
     return map;
   }
@@ -220,6 +247,9 @@ class PropertyRow extends DataClass implements Insertable<PropertyRow> {
       updatedAt: updatedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
     );
   }
 
@@ -235,6 +265,7 @@ class PropertyRow extends DataClass implements Insertable<PropertyRow> {
       roleLabel: serializer.fromJson<String>(json['roleLabel']),
       archived: serializer.fromJson<bool>(json['archived']),
       updatedAt: serializer.fromJson<int?>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
     );
   }
   @override
@@ -247,6 +278,7 @@ class PropertyRow extends DataClass implements Insertable<PropertyRow> {
       'roleLabel': serializer.toJson<String>(roleLabel),
       'archived': serializer.toJson<bool>(archived),
       'updatedAt': serializer.toJson<int?>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
     };
   }
 
@@ -257,6 +289,7 @@ class PropertyRow extends DataClass implements Insertable<PropertyRow> {
     String? roleLabel,
     bool? archived,
     Value<int?> updatedAt = const Value.absent(),
+    Value<int?> deletedAt = const Value.absent(),
   }) => PropertyRow(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -264,6 +297,7 @@ class PropertyRow extends DataClass implements Insertable<PropertyRow> {
     roleLabel: roleLabel ?? this.roleLabel,
     archived: archived ?? this.archived,
     updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
   PropertyRow copyWithCompanion(PropertiesCompanion data) {
     return PropertyRow(
@@ -273,6 +307,7 @@ class PropertyRow extends DataClass implements Insertable<PropertyRow> {
       roleLabel: data.roleLabel.present ? data.roleLabel.value : this.roleLabel,
       archived: data.archived.present ? data.archived.value : this.archived,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
 
@@ -284,14 +319,15 @@ class PropertyRow extends DataClass implements Insertable<PropertyRow> {
           ..write('address: $address, ')
           ..write('roleLabel: $roleLabel, ')
           ..write('archived: $archived, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode =>
-      Object.hash(id, name, address, roleLabel, archived, updatedAt);
+      Object.hash(id, name, address, roleLabel, archived, updatedAt, deletedAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -301,7 +337,8 @@ class PropertyRow extends DataClass implements Insertable<PropertyRow> {
           other.address == this.address &&
           other.roleLabel == this.roleLabel &&
           other.archived == this.archived &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
 }
 
 class PropertiesCompanion extends UpdateCompanion<PropertyRow> {
@@ -311,6 +348,7 @@ class PropertiesCompanion extends UpdateCompanion<PropertyRow> {
   final Value<String> roleLabel;
   final Value<bool> archived;
   final Value<int?> updatedAt;
+  final Value<int?> deletedAt;
   final Value<int> rowid;
   const PropertiesCompanion({
     this.id = const Value.absent(),
@@ -319,6 +357,7 @@ class PropertiesCompanion extends UpdateCompanion<PropertyRow> {
     this.roleLabel = const Value.absent(),
     this.archived = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PropertiesCompanion.insert({
@@ -328,6 +367,7 @@ class PropertiesCompanion extends UpdateCompanion<PropertyRow> {
     this.roleLabel = const Value.absent(),
     this.archived = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name);
@@ -338,6 +378,7 @@ class PropertiesCompanion extends UpdateCompanion<PropertyRow> {
     Expression<String>? roleLabel,
     Expression<bool>? archived,
     Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -347,6 +388,7 @@ class PropertiesCompanion extends UpdateCompanion<PropertyRow> {
       if (roleLabel != null) 'role_label': roleLabel,
       if (archived != null) 'archived': archived,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -358,6 +400,7 @@ class PropertiesCompanion extends UpdateCompanion<PropertyRow> {
     Value<String>? roleLabel,
     Value<bool>? archived,
     Value<int?>? updatedAt,
+    Value<int?>? deletedAt,
     Value<int>? rowid,
   }) {
     return PropertiesCompanion(
@@ -367,6 +410,7 @@ class PropertiesCompanion extends UpdateCompanion<PropertyRow> {
       roleLabel: roleLabel ?? this.roleLabel,
       archived: archived ?? this.archived,
       updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -392,6 +436,9 @@ class PropertiesCompanion extends UpdateCompanion<PropertyRow> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<int>(updatedAt.value);
     }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -407,6 +454,7 @@ class PropertiesCompanion extends UpdateCompanion<PropertyRow> {
           ..write('roleLabel: $roleLabel, ')
           ..write('archived: $archived, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -539,6 +587,17 @@ class $AccountsTable extends Accounts
     requiredDuringInsert: false,
     clientDefault: nowMillis,
   );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -552,6 +611,7 @@ class $AccountsTable extends Accounts
     parentAccountId,
     sortOrder,
     updatedAt,
+    deletedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -647,6 +707,12 @@ class $AccountsTable extends Accounts
         updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
       );
     }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -700,6 +766,10 @@ class $AccountsTable extends Accounts
         DriftSqlType.int,
         data['${effectivePrefix}updated_at'],
       ),
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      ),
     );
   }
 
@@ -721,6 +791,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
   final String? parentAccountId;
   final int sortOrder;
   final int? updatedAt;
+  final int? deletedAt;
   const AccountRow({
     required this.id,
     required this.propertyId,
@@ -733,6 +804,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     this.parentAccountId,
     required this.sortOrder,
     this.updatedAt,
+    this.deletedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -757,6 +829,9 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     map['sort_order'] = Variable<int>(sortOrder);
     if (!nullToAbsent || updatedAt != null) {
       map['updated_at'] = Variable<int>(updatedAt);
+    }
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<int>(deletedAt);
     }
     return map;
   }
@@ -784,6 +859,9 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       updatedAt: updatedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
     );
   }
 
@@ -806,6 +884,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       parentAccountId: serializer.fromJson<String?>(json['parentAccountId']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       updatedAt: serializer.fromJson<int?>(json['updatedAt']),
+      deletedAt: serializer.fromJson<int?>(json['deletedAt']),
     );
   }
   @override
@@ -823,6 +902,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
       'parentAccountId': serializer.toJson<String?>(parentAccountId),
       'sortOrder': serializer.toJson<int>(sortOrder),
       'updatedAt': serializer.toJson<int?>(updatedAt),
+      'deletedAt': serializer.toJson<int?>(deletedAt),
     };
   }
 
@@ -838,6 +918,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     Value<String?> parentAccountId = const Value.absent(),
     int? sortOrder,
     Value<int?> updatedAt = const Value.absent(),
+    Value<int?> deletedAt = const Value.absent(),
   }) => AccountRow(
     id: id ?? this.id,
     propertyId: propertyId ?? this.propertyId,
@@ -854,6 +935,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
         : this.parentAccountId,
     sortOrder: sortOrder ?? this.sortOrder,
     updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
   );
   AccountRow copyWithCompanion(AccountsCompanion data) {
     return AccountRow(
@@ -876,6 +958,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
           : this.parentAccountId,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
     );
   }
 
@@ -892,7 +975,8 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
           ..write('meterNo: $meterNo, ')
           ..write('parentAccountId: $parentAccountId, ')
           ..write('sortOrder: $sortOrder, ')
-          ..write('updatedAt: $updatedAt')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
           ..write(')'))
         .toString();
   }
@@ -910,6 +994,7 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
     parentAccountId,
     sortOrder,
     updatedAt,
+    deletedAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -925,7 +1010,8 @@ class AccountRow extends DataClass implements Insertable<AccountRow> {
           other.meterNo == this.meterNo &&
           other.parentAccountId == this.parentAccountId &&
           other.sortOrder == this.sortOrder &&
-          other.updatedAt == this.updatedAt);
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
 }
 
 class AccountsCompanion extends UpdateCompanion<AccountRow> {
@@ -940,6 +1026,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
   final Value<String?> parentAccountId;
   final Value<int> sortOrder;
   final Value<int?> updatedAt;
+  final Value<int?> deletedAt;
   final Value<int> rowid;
   const AccountsCompanion({
     this.id = const Value.absent(),
@@ -953,6 +1040,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
     this.parentAccountId = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   AccountsCompanion.insert({
@@ -967,6 +1055,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
     this.parentAccountId = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        propertyId = Value(propertyId),
@@ -985,6 +1074,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
     Expression<String>? parentAccountId,
     Expression<int>? sortOrder,
     Expression<int>? updatedAt,
+    Expression<int>? deletedAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1000,6 +1090,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
       if (parentAccountId != null) 'parent_account_id': parentAccountId,
       if (sortOrder != null) 'sort_order': sortOrder,
       if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1016,6 +1107,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
     Value<String?>? parentAccountId,
     Value<int>? sortOrder,
     Value<int?>? updatedAt,
+    Value<int?>? deletedAt,
     Value<int>? rowid,
   }) {
     return AccountsCompanion(
@@ -1030,6 +1122,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
       parentAccountId: parentAccountId ?? this.parentAccountId,
       sortOrder: sortOrder ?? this.sortOrder,
       updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1072,6 +1165,9 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
     if (updatedAt.present) {
       map['updated_at'] = Variable<int>(updatedAt.value);
     }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1092,6 +1188,7 @@ class AccountsCompanion extends UpdateCompanion<AccountRow> {
           ..write('parentAccountId: $parentAccountId, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4480,6 +4577,7 @@ typedef $$PropertiesTableCreateCompanionBuilder = PropertiesCompanion Function({
   Value<String> roleLabel,
   Value<bool> archived,
   Value<int?> updatedAt,
+  Value<int?> deletedAt,
   Value<int> rowid,
 });
 typedef $$PropertiesTableUpdateCompanionBuilder = PropertiesCompanion Function({
@@ -4489,6 +4587,7 @@ typedef $$PropertiesTableUpdateCompanionBuilder = PropertiesCompanion Function({
   Value<String> roleLabel,
   Value<bool> archived,
   Value<int?> updatedAt,
+  Value<int?> deletedAt,
   Value<int> rowid,
 });
 
@@ -4569,6 +4668,11 @@ class $$PropertiesTableFilterComposer
 
   ColumnFilters<int> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4661,6 +4765,11 @@ class $$PropertiesTableOrderingComposer
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PropertiesTableAnnotationComposer
@@ -4689,6 +4798,9 @@ class $$PropertiesTableAnnotationComposer
 
   GeneratedColumn<int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 
   Expression<T> accountsRefs<T extends Object>(
     Expression<T> Function($$AccountsTableAnnotationComposer a) f,
@@ -4775,6 +4887,7 @@ class $$PropertiesTableTableManager
                 Value<String> roleLabel = const Value.absent(),
                 Value<bool> archived = const Value.absent(),
                 Value<int?> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PropertiesCompanion(
                 id: id,
@@ -4783,6 +4896,7 @@ class $$PropertiesTableTableManager
                 roleLabel: roleLabel,
                 archived: archived,
                 updatedAt: updatedAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -4793,6 +4907,7 @@ class $$PropertiesTableTableManager
                 Value<String> roleLabel = const Value.absent(),
                 Value<bool> archived = const Value.absent(),
                 Value<int?> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PropertiesCompanion.insert(
                 id: id,
@@ -4801,6 +4916,7 @@ class $$PropertiesTableTableManager
                 roleLabel: roleLabel,
                 archived: archived,
                 updatedAt: updatedAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -4896,6 +5012,7 @@ typedef $$AccountsTableCreateCompanionBuilder = AccountsCompanion Function({
   Value<String?> parentAccountId,
   Value<int> sortOrder,
   Value<int?> updatedAt,
+  Value<int?> deletedAt,
   Value<int> rowid,
 });
 typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
@@ -4910,6 +5027,7 @@ typedef $$AccountsTableUpdateCompanionBuilder = AccountsCompanion Function({
   Value<String?> parentAccountId,
   Value<int> sortOrder,
   Value<int?> updatedAt,
+  Value<int?> deletedAt,
   Value<int> rowid,
 });
 
@@ -5102,6 +5220,11 @@ class $$AccountsTableFilterComposer
 
   ColumnFilters<int> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5338,6 +5461,11 @@ class $$AccountsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$PropertiesTableOrderingComposer get propertyId {
     final $$PropertiesTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -5406,6 +5534,9 @@ class $$AccountsTableAnnotationComposer
 
   GeneratedColumn<int> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
 
   $$PropertiesTableAnnotationComposer get propertyId {
     final $$PropertiesTableAnnotationComposer composer = $composerBuilder(
@@ -5628,6 +5759,7 @@ class $$AccountsTableTableManager
                 Value<String?> parentAccountId = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<int?> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AccountsCompanion(
                 id: id,
@@ -5641,6 +5773,7 @@ class $$AccountsTableTableManager
                 parentAccountId: parentAccountId,
                 sortOrder: sortOrder,
                 updatedAt: updatedAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5656,6 +5789,7 @@ class $$AccountsTableTableManager
                 Value<String?> parentAccountId = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<int?> updatedAt = const Value.absent(),
+                Value<int?> deletedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AccountsCompanion.insert(
                 id: id,
@@ -5669,6 +5803,7 @@ class $$AccountsTableTableManager
                 parentAccountId: parentAccountId,
                 sortOrder: sortOrder,
                 updatedAt: updatedAt,
+                deletedAt: deletedAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
