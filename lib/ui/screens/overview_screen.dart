@@ -257,7 +257,7 @@ class _Header extends StatelessWidget {
             ),
             alignment: Alignment.center,
             child: const Text(
-              '林',
+              '家',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
