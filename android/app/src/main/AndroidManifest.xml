@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 云同步需要访问网络：release 版必须在 main 清单一并声明。 -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="家账"
         android:name="${applicationName}"

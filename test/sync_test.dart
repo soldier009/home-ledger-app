@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:home_ledger_app/data/database.dart';
@@ -71,6 +73,15 @@ void main() {
       secret: 'secret',
     );
     expect(config.isConfigured, isFalse);
+  });
+
+  test('release APK 的清单声明了网络权限', () {
+    final manifest = File('android/app/src/main/AndroidManifest.xml');
+    expect(manifest.existsSync(), isTrue);
+    expect(
+      manifest.readAsStringSync(),
+      contains('android.permission.INTERNET'),
+    );
   });
 
   test('加密往返：同一口令可解密，错误口令失败', () async {
