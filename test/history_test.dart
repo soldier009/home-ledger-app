@@ -32,6 +32,60 @@ void main() {
     await db.close();
   });
 
+  test('把付款改到别的账户后，旧账单分摊会被清掉', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedIfEmpty(db);
+
+    final data = await db.loadAll();
+    final payment = data.payments.first;
+    final target =
+        data.accounts.firstWhere((item) => item.id != payment.accountId);
+
+    await db.updatePayment(
+      id: payment.id,
+      date: payment.date,
+      amount: payment.amount,
+      accountId: target.id,
+    );
+
+    final after = await db.loadAll();
+    final moved =
+        after.payments.firstWhere((item) => item.id == payment.id);
+    expect(moved.accountId, target.id);
+    expect(
+      after.allocations.any((item) => item.paymentId == payment.id),
+      isFalse,
+    );
+
+    await db.close();
+  });
+
+  test('余额记录可以改到别的账户', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedIfEmpty(db);
+
+    final data = await db.loadAll();
+    final snapshot = data.snapshots.first;
+    final target = data.accounts.firstWhere(
+      (item) => item.id != snapshot.accountId,
+    );
+
+    await db.updateSnapshot(
+      id: snapshot.id,
+      date: snapshot.date,
+      balance: snapshot.balance,
+      accountId: target.id,
+    );
+
+    final after = await db.loadAll();
+    expect(
+      after.snapshots.firstWhere((item) => item.id == snapshot.id).accountId,
+      target.id,
+    );
+
+    await db.close();
+  });
+
   test('删除付款会同时清掉账单分摊', () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     await seedIfEmpty(db);

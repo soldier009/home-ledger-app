@@ -552,12 +552,14 @@ class AppDatabase extends _$AppDatabase {
     required DateTime date,
     required double balance,
     String? note,
+    String? accountId,
   }) {
     return (update(balanceSnapshots)..where((row) => row.id.equals(id))).write(
       BalanceSnapshotsCompanion(
         date: Value(date),
         balance: Value(balance),
         note: Value(note),
+        accountId: accountId == null ? const Value.absent() : Value(accountId),
         updatedAt: Value(nowMillis()),
       ),
     );
@@ -583,15 +585,36 @@ class AppDatabase extends _$AppDatabase {
     required DateTime date,
     required double amount,
     String? note,
-  }) {
-    return (update(payments)..where((row) => row.id.equals(id))).write(
+    String? accountId,
+  }) async {
+    final existing = await (select(payments)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+    final moved =
+        accountId != null && existing != null && existing.accountId != accountId;
+    await (update(payments)..where((row) => row.id.equals(id))).write(
       PaymentsCompanion(
         date: Value(date),
         amount: Value(amount),
         note: Value(note),
+        accountId: accountId == null ? const Value.absent() : Value(accountId),
         updatedAt: Value(nowMillis()),
       ),
     );
+    if (!moved) return;
+    // 换了账户，原先挂在旧账户账单上的分摊要作废，避免账单显示已缴却对不上账。
+    final allocations = await (select(paymentAllocations)
+          ..where((t) => t.paymentId.equals(id) & t.deletedAt.isNull()))
+        .get();
+    for (final row in allocations) {
+      final stamp = _nextStamp(row.updatedAt ?? 0);
+      await (update(paymentAllocations)..where((t) => t.id.equals(row.id)))
+          .write(
+        PaymentAllocationsCompanion(
+          deletedAt: Value(stamp),
+          updatedAt: Value(stamp),
+        ),
+      );
+    }
   }
 
   /// 删除付款：账单分摊一并软删除，避免留下孤儿记录。
@@ -625,6 +648,7 @@ class AppDatabase extends _$AppDatabase {
     required DateTime periodEnd,
     required double amountDue,
     required DateTime dueDate,
+    String? accountId,
   }) {
     return (update(bills)..where((row) => row.id.equals(id))).write(
       BillsCompanion(
@@ -633,6 +657,7 @@ class AppDatabase extends _$AppDatabase {
         periodEnd: Value(periodEnd),
         amountDue: Value(amountDue),
         dueDate: Value(dueDate),
+        accountId: accountId == null ? const Value.absent() : Value(accountId),
         updatedAt: Value(nowMillis()),
       ),
     );
@@ -667,12 +692,16 @@ class AppDatabase extends _$AppDatabase {
     required DateTime date,
     required double cumulative,
     String? note,
+    String? accountId,
+    String? propertyId,
   }) {
     return (update(readings)..where((row) => row.id.equals(id))).write(
       ReadingsCompanion(
         date: Value(date),
         cumulative: Value(cumulative),
         note: Value(note),
+        accountId: accountId == null ? const Value.absent() : Value(accountId),
+        propertyId: propertyId == null ? const Value.absent() : Value(propertyId),
         updatedAt: Value(nowMillis()),
       ),
     );

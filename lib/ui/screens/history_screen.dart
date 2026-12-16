@@ -22,6 +22,7 @@ class _Record {
     required this.amount,
     required this.kind,
     required this.propertyId,
+    required this.accountId,
     this.note,
     this.periodStart,
     this.periodEnd,
@@ -38,6 +39,9 @@ class _Record {
 
   /// 记录所属房产，用于按房产筛选。
   final String propertyId;
+
+  /// 记录所属账户，编辑时可以改到别的账户。
+  final String accountId;
   final String? note;
 
   /// 仅账单有账期。
@@ -421,6 +425,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           amount: snapshot.balance,
           kind: utilityKindFromId(account.kind),
           propertyId: account.propertyId,
+          accountId: account.id,
           note: snapshot.note,
         ),
       );
@@ -447,6 +452,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           amount: payment.amount,
           kind: utilityKindFromId(account.kind),
           propertyId: account.propertyId,
+          accountId: account.id,
           note: payment.note,
         ),
       );
@@ -466,6 +472,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           amount: bill.amountDue,
           kind: utilityKindFromId(account.kind),
           propertyId: account.propertyId,
+          accountId: account.id,
           periodStart: LedgerCalc.dateOnly(bill.periodStart),
           periodEnd: LedgerCalc.dateOnly(bill.periodEnd),
         ),
@@ -486,6 +493,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           amount: reading.cumulative,
           kind: kind,
           propertyId: reading.propertyId,
+          accountId: account.id,
           note: reading.note,
           amountText:
               '${reading.cumulative.toStringAsFixed(1)}${kind.unit.isEmpty ? '' : ' ${kind.unit}'}',
@@ -604,6 +612,7 @@ class _RecordEditorSheetState extends ConsumerState<_RecordEditorSheet> {
   late DateTime _date = widget.record.date;
   late DateTime _periodStart = _date;
   late DateTime _periodEnd = _date;
+  late String _accountId = widget.record.accountId;
   late final TextEditingController _amount =
       TextEditingController(text: widget.record.amount.toStringAsFixed(2));
   late final TextEditingController _title =
@@ -721,6 +730,7 @@ class _RecordEditorSheetState extends ConsumerState<_RecordEditorSheet> {
     final isReading = widget.record.type == _RecordType.reading;
     if (isReading) {
       return [
+        _accountField(),
         _field(
           '累计读数',
           TextField(
@@ -762,6 +772,7 @@ class _RecordEditorSheetState extends ConsumerState<_RecordEditorSheet> {
       ];
     }
     return [
+      _accountField(),
       if (isBill) ...[
         _field('账单名称', TextField(
           controller: _title,
@@ -820,6 +831,122 @@ class _RecordEditorSheetState extends ConsumerState<_RecordEditorSheet> {
   }
 
   bool _recordIsAmountBalance() => widget.record.type == _RecordType.snapshot;
+
+  /// 所属账户行：显示「房产 · 账户」，点开可以改到别的账户。
+  Widget _accountField() {
+    final data = ref.watch(ledgerProvider).valueOrNull;
+    final accounts = data?.accounts ?? const <AccountRow>[];
+    final properties = data?.properties ?? const <PropertyRow>[];
+    final accountsById = {for (final item in accounts) item.id: item};
+    final propertiesById = {for (final item in properties) item.id: item};
+
+    final account = accountsById[_accountId];
+    final property = account == null ? null : propertiesById[account.propertyId];
+    final text = account == null
+        ? '未指定'
+        : '${property?.name ?? '已删除房产'} · ${account.name}';
+
+    return _field(
+      '所属账户',
+      GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _saving ? null : _pickAccount,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                text,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF2C2A27),
+                ),
+              ),
+            ),
+            const SizedBox(width: 2),
+            const Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 16,
+              color: Color(0xFFB7B2AA),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickAccount() async {
+    final data = ref.read(ledgerProvider).valueOrNull;
+    if (data == null) return;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.card,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(sheetContext).size.height * 0.7,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+            children: [
+              const Text(
+                '改到哪个账户',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                '保存后这条记录会移到所选账户，统计也归到对应房产。',
+                style: TextStyle(fontSize: 10, color: AppColors.sub, height: 1.6),
+              ),
+              for (final property in data.properties) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 12, bottom: 2),
+                  child: Text(
+                    property.name,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.sub,
+                    ),
+                  ),
+                ),
+                for (final account in data.accounts)
+                  if (account.propertyId == property.id)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        account.name,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      trailing: account.id == _accountId
+                          ? const Icon(
+                              Icons.check_rounded,
+                              size: 16,
+                              color: AppColors.green,
+                            )
+                          : null,
+                      onTap: () => Navigator.of(sheetContext).pop(account.id),
+                    ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null || picked == _accountId || !mounted) return;
+    setState(() => _accountId = picked);
+  }
 
   Widget _field(String label, Widget value) {
     return Container(
@@ -888,6 +1015,16 @@ class _RecordEditorSheetState extends ConsumerState<_RecordEditorSheet> {
 
     setState(() => _saving = true);
     final db = ref.read(databaseProvider);
+    final data = ref.read(ledgerProvider).valueOrNull;
+    String? accountPropertyId;
+    if (data != null) {
+      for (final account in data.accounts) {
+        if (account.id == _accountId) {
+          accountPropertyId = account.propertyId;
+          break;
+        }
+      }
+    }
     try {
       switch (widget.record.type) {
         case _RecordType.snapshot:
@@ -896,6 +1033,7 @@ class _RecordEditorSheetState extends ConsumerState<_RecordEditorSheet> {
             date: LedgerCalc.dateOnly(_date),
             balance: amount,
             note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+            accountId: _accountId,
           );
         case _RecordType.recharge:
         case _RecordType.billPayment:
@@ -904,6 +1042,7 @@ class _RecordEditorSheetState extends ConsumerState<_RecordEditorSheet> {
             date: LedgerCalc.dateOnly(_date),
             amount: amount,
             note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+            accountId: _accountId,
           );
         case _RecordType.bill:
           await db.updateBill(
@@ -913,6 +1052,7 @@ class _RecordEditorSheetState extends ConsumerState<_RecordEditorSheet> {
             periodEnd: LedgerCalc.dateOnly(_periodEnd),
             amountDue: amount,
             dueDate: LedgerCalc.dateOnly(_date),
+            accountId: _accountId,
           );
         case _RecordType.reading:
           await db.updateReading(
@@ -920,6 +1060,8 @@ class _RecordEditorSheetState extends ConsumerState<_RecordEditorSheet> {
             date: LedgerCalc.dateOnly(_date),
             cumulative: amount,
             note: _note.text.trim().isEmpty ? null : _note.text.trim(),
+            accountId: _accountId,
+            propertyId: accountPropertyId,
           );
       }
       if (!mounted) return;
