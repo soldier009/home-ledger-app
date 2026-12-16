@@ -834,7 +834,7 @@ class _RecordEditorSheetState extends ConsumerState<_RecordEditorSheet> {
 
   /// 所属账户行：显示「房产 · 账户」，点开可以改到别的账户。
   Widget _accountField() {
-    final data = ref.watch(ledgerProvider).valueOrNull;
+    final data = ref.watch(ledgerProvider).asData?.value;
     final accounts = data?.accounts ?? const <AccountRow>[];
     final properties = data?.properties ?? const <PropertyRow>[];
     final accountsById = {for (final item in accounts) item.id: item};
@@ -878,7 +878,7 @@ class _RecordEditorSheetState extends ConsumerState<_RecordEditorSheet> {
   }
 
   Future<void> _pickAccount() async {
-    final data = ref.read(ledgerProvider).valueOrNull;
+    final data = ref.read(ledgerProvider).asData?.value;
     if (data == null) return;
     final picked = await showModalBottomSheet<String>(
       context: context,
@@ -1015,7 +1015,7 @@ class _RecordEditorSheetState extends ConsumerState<_RecordEditorSheet> {
 
     setState(() => _saving = true);
     final db = ref.read(databaseProvider);
-    final data = ref.read(ledgerProvider).valueOrNull;
+    final data = ref.read(ledgerProvider).asData?.value;
     String? accountPropertyId;
     if (data != null) {
       for (final account in data.accounts) {
