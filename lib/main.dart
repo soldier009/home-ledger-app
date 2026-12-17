@@ -1,4 +1,5 @@
 import 'package:cryptography/cryptography.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,7 +21,10 @@ Future<void> main() async {
     Cryptography.instance = BrowserCryptography();
   }
   final database = AppDatabase();
-  await seedIfEmpty(database);
+  if (kDebugMode) {
+    // 示例数据只在调试时写入；正式包首次启动是空的，不再需要装完再清一遍。
+    await seedIfEmpty(database);
+  }
 
   runApp(
     ProviderScope(
