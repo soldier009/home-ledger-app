@@ -720,7 +720,7 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
-  /// 清空全部记账数据（余额快照、充值、账单、分摊、抄表），保留房产与账户。
+  /// 清空全部数据：余额快照、充值、账单、分摊、抄表，以及房产与账户。
   /// 全部走软删除，同步到其他设备时才会一并清除，不会“复活”。
   Future<int> clearLedgerRecords() async {
     var removed = 0;
@@ -824,12 +824,52 @@ class AppDatabase extends _$AppDatabase {
       removed += rows.length;
     }
 
+    Future<void> clearAccounts() async {
+      final rows =
+          await (select(accounts)..where((t) => t.deletedAt.isNull())).get();
+      if (rows.isEmpty) return;
+      final stamp = _nextStamp(
+        rows.fold<int>(0, (max, row) {
+          final value = row.updatedAt ?? 0;
+          return value > max ? value : max;
+        }),
+      );
+      await (update(accounts)..where((t) => t.deletedAt.isNull())).write(
+        AccountsCompanion(
+          deletedAt: Value(stamp),
+          updatedAt: Value(stamp),
+        ),
+      );
+      removed += rows.length;
+    }
+
+    Future<void> clearProperties() async {
+      final rows =
+          await (select(properties)..where((t) => t.deletedAt.isNull())).get();
+      if (rows.isEmpty) return;
+      final stamp = _nextStamp(
+        rows.fold<int>(0, (max, row) {
+          final value = row.updatedAt ?? 0;
+          return value > max ? value : max;
+        }),
+      );
+      await (update(properties)..where((t) => t.deletedAt.isNull())).write(
+        PropertiesCompanion(
+          deletedAt: Value(stamp),
+          updatedAt: Value(stamp),
+        ),
+      );
+      removed += rows.length;
+    }
+
     await transaction(() async {
       await clearSnapshots();
       await clearPayments();
       await clearBills();
       await clearAllocations();
       await clearReadings();
+      await clearAccounts();
+      await clearProperties();
     });
 
     return removed;

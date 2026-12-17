@@ -179,12 +179,13 @@ void main() {
     await db.close();
   });
 
-  test('清空记账数据会删掉全部记录但保留房产与账户', () async {
+  test('清空全部数据会连房产与账户一起删掉', () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     await seedIfEmpty(db);
 
     final before = await db.loadAll();
     expect(before.snapshots, isNotEmpty);
+    expect(before.properties, isNotEmpty);
 
     final removed = await db.clearLedgerRecords();
     expect(removed, greaterThan(0));
@@ -195,8 +196,8 @@ void main() {
     expect(after.bills, isEmpty);
     expect(after.allocations, isEmpty);
     expect(after.readings, isEmpty);
-    expect(after.properties.length, before.properties.length);
-    expect(after.accounts.length, before.accounts.length);
+    expect(after.properties, isEmpty);
+    expect(after.accounts, isEmpty);
 
     await db.close();
   });

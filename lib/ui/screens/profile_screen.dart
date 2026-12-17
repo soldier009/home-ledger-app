@@ -212,7 +212,7 @@ class ProfileScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '清空记账数据',
+                      '清空全部数据',
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
@@ -221,7 +221,7 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      '删除全部余额、充值、账单与抄表记录，房产和账户保留',
+                      '删除全部记录，连同房产与账户一起清空',
                       style: TextStyle(fontSize: 9, color: AppColors.sub),
                     ),
                   ],
@@ -430,10 +430,12 @@ class ProfileScreen extends ConsumerWidget {
     final total = data.snapshots.length +
         data.payments.length +
         data.bills.length +
-        data.readings.length;
+        data.readings.length +
+        data.properties.length +
+        data.accounts.length;
     if (total == 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('现在没有可清空的记录')),
+        const SnackBar(content: Text('现在已经没有可清空的数据')),
       );
       return;
     }
@@ -444,13 +446,15 @@ class ProfileScreen extends ConsumerWidget {
         backgroundColor: AppColors.card,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text(
-          '清空记账数据？',
+          '清空全部数据？',
           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
         ),
         content: Text(
-          '将删除 $total 条余额、充值、账单与抄表记录，房产和账户保持不变。\n\n'
+          '将删除全部余额、充值、账单、抄表记录，'
+          '以及 ${data.properties.length} 个房产和 ${data.accounts.length} 个账户。\n\n'
           '如果已经开启云同步，清空后请再点一次「立即同步」，'
-          '其他设备才会一起清空。此操作不可撤销。',
+          '云端和其他设备才会一起清空，新设备同步后也不会再拉回旧房产。'
+          '此操作不可撤销。',
           style: const TextStyle(fontSize: 11, height: 1.7, color: AppColors.sub),
         ),
         actions: [
@@ -474,11 +478,13 @@ class ProfileScreen extends ConsumerWidget {
     if (confirmed != true) return;
 
     try {
-      final removed = await ref.read(databaseProvider).clearLedgerRecords();
+      await ref.read(databaseProvider).clearLedgerRecords();
       ref.invalidate(ledgerProvider);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('已清空 $removed 条记录')),
+        const SnackBar(
+          content: Text('已清空全部数据，记得点一次「立即同步」'),
+        ),
       );
     } catch (error) {
       if (!context.mounted) return;

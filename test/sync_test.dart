@@ -84,6 +84,31 @@ void main() {
     );
   });
 
+  test('清空全部数据后同步，另一端旧房产不会复活', () async {
+    final source = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedIfEmpty(source);
+    final target = AppDatabase.forTesting(NativeDatabase.memory());
+    await mergeSyncPayload(
+      target,
+      _wire(buildSyncPayload(await source.loadSyncData())),
+    );
+    expect((await target.loadAll()).properties, isNotEmpty);
+
+    await source.clearLedgerRecords();
+    await mergeSyncPayload(
+      target,
+      _wire(buildSyncPayload(await source.loadSyncData())),
+    );
+
+    final remote = await target.loadAll();
+    expect(remote.properties, isEmpty);
+    expect(remote.accounts, isEmpty);
+    expect(remote.snapshots, isEmpty);
+
+    await source.close();
+    await target.close();
+  });
+
   test('删除房产会连带删除账户与记录，并同步到另一端', () async {
     final source = AppDatabase.forTesting(NativeDatabase.memory());
     await seedIfEmpty(source);
