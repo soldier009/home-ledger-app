@@ -54,8 +54,24 @@ jobs:
       - name: 运行测试
         run: flutter test
 
+      - name: 还原固定签名密钥
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/home-ledger.jks
+          {
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyPassword=$KEY_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "storeFile=home-ledger.jks"
+          } > android/key.properties
+
       - name: 构建 release APK
-        run: flutter build apk --release
+        # --build-number 让 versionCode 随构建号递增，覆盖安装不会被版本号拦住
+        run: flutter build apk --release --build-number=$GITHUB_RUN_NUMBER
 
       - name: 提取版本号并重命名 APK
         id: version

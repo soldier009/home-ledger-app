@@ -9,6 +9,29 @@ import 'package:home_ledger_app/ui/screens/history_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  test('最后一次快照之后的充值会加进余额', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedIfEmpty(db);
+
+    final now = DateTime.now();
+    final data0 = await db.loadAll();
+    final account = data0.accounts.firstWhere((a) => a.id == 'a1');
+
+    await db.addSnapshot(accountId: account.id, date: now, balance: 100);
+    await db.addPayment(
+      accountId: account.id,
+      type: 'recharge',
+      date: now.add(const Duration(hours: 1)),
+      amount: 4,
+    );
+
+    final data = await db.loadAll();
+    final info = LedgerCalc.balanceInfo(data, account, now);
+    expect(info.balance, closeTo(104, 0.001));
+
+    await db.close();
+  });
+
   test('修改付款金额会反映到报表实付', () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     await seedIfEmpty(db);

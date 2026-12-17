@@ -100,7 +100,13 @@ class LedgerCalc {
     final dailyAverage = lastInterval == null || lastInterval.days <= 0
         ? 0.0
         : math.max(0.0, lastInterval.deduction) / lastInterval.days;
-    final balance = snapshots.last.balance;
+    final latest = snapshots.last;
+    var balance = latest.balance;
+    // 最后一次快照之后充进去的钱要加回余额，否则充完值余额不涨。
+    for (final payment in data.payments) {
+      if (payment.accountId != account.id || payment.type != 'recharge') continue;
+      if (payment.date.isAfter(latest.date)) balance += payment.amount;
+    }
     final daysLeft = dailyAverage > 0
         ? math.max(0.0, balance) / dailyAverage
         : null;
